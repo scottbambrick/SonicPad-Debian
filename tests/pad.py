@@ -313,9 +313,10 @@ def check_accelerometer(pad):
 
 
 def check_usb_stick(pad):
+    """No exFAT here: the pad's exFAT module only fits the pad's own kernel."""
     print_file = pad.work / "café.gcode"
     print_file.write_text("G28\n" * 1000)
-    for kind, device in (("vfat", "sda1"), ("exfat", "sda")):
+    for kind, device in (("vfat", "sda1"), ("ntfs", "sda")):
         stick = pad.work / f"{kind}.img"
         with stick.open("wb") as f:
             f.truncate(64 << 20)
@@ -326,7 +327,7 @@ def check_usb_stick(pad):
             subprocess.run(["mcopy", "-i", f"{stick}@@1M", str(print_file), "::"], check=True,
                            env={**os.environ, "LC_ALL": "C.UTF-8"})
         else:                       # no partitions
-            subprocess.run(["mkfs.exfat", "-q", str(stick)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["mkntfs", "-F", "-Q", "-q", str(stick)], check=True, stdout=subprocess.DEVNULL)
         folder = f"/media/usb-{device}"
         pad.hardware("blockdev-add", driver="raw", **{"node-name": kind},
                      file={"driver": "file", "filename": str(stick)})

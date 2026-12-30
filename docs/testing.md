@@ -20,6 +20,7 @@ These parts only exist in a real pad:
 - the screen, touch and brightness
 - Wi-Fi
 - the USB ports, camera and printer connection
+- USB sticks with exFAT (FAT32 and NTFS are tested)
 - the accelerometer itself
 - Creality's own kernel and boot loader
 - flashing over USB
