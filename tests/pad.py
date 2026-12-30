@@ -264,6 +264,10 @@ def check_services(pad):
     for name in SERVICES.split():
         pad.until(name, lambda n=name: pad.ssh(f"systemctl is-active {n}", check=False) == "active", 120)
     say(f"ok: running: {SERVICES}")
+    # A program that stops right after starting also looks active for a moment.
+    pad.until("the camera program gets past its start",
+              lambda: "Prepare Startup" in pad.ssh("cat ~/printer_data/logs/crowsnest.log", check=False), 60)
+    say("ok: the camera program starts")
 
 
 # Klipper's own calculation, on made-up vibrations of a printer that shakes at 50 Hz

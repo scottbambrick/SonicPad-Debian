@@ -4,3 +4,4 @@ src/temp/
 src/prebuilt_kernel/
 src/out/
 src/shelltrap.log
+__pycache__/
