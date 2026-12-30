@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,keys,common.sh} \
+          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb,common.sh} \
             image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
           python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
       - id: version
@@ -108,7 +108,8 @@ jobs:
         with: { name: kernel, path: out }
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -yq --no-install-recommends qemu-system-arm ipxe-qemu sshpass e2fsprogs > /dev/null
+          sudo apt-get install -yq --no-install-recommends qemu-system-arm ipxe-qemu sshpass e2fsprogs \
+            dosfstools mtools exfatprogs > /dev/null
           tar -xf out/sonicpad-debian-update-*.tar -C out rootfs.squashfs
       - run: python3 -u tests/pad.py "${{ matrix.test }}" out
       - if: always()

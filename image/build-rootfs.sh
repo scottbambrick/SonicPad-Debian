@@ -186,7 +186,7 @@ step "Our own files"
 rsync -a --chown=root:root --chmod=D755,F644 "$here/rootfs/" "$target/"
 cp "$builder/$H/timelapse/klipper_macro/timelapse.cfg" "$builder/$H/fluidd-config/fluidd.cfg" \
     "$target/usr/share/sonicpad/config/"
-chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm,keys} "$target"/usr/sbin/sonicpad-update
+chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb} "$target"/usr/sbin/sonicpad-update
 rsync -a --chown=root:root "$here/../src/base_rootfs/lib/"{firmware,modules} "$target/usr/lib/"
 run "$target" depmod 4.9.191
 mkdir -p "$target"/{persist,data,rom} "$target/$H"/{printer_data,.cache,.ssh} "$target/etc/wifi" \

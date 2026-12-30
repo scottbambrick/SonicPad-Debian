@@ -95,6 +95,16 @@ Add the camera in Fluidd under **Settings > Cameras**, with these addresses:
 - stream: `/webcam/?action=stream`
 - snapshot: `/webcam/?action=snapshot`
 
+## Printing from a USB stick
+
+1. Copy the G-code files from your slicer to the stick. FAT32, exFAT and NTFS all work.
+2. Plug it into the pad. The touchscreen says that a USB drive is connected.
+3. On the touchscreen, open the list of print files, choose the USB drive and pick a file.
+
+HelixScreen copies the file to the pad and prints the copy, so you can take the stick out once the print has started. The copies stay in the folder `usb_prints`; delete them in Fluidd when you need the space. Fluidd does not show the stick itself.
+
+The pad can read the stick but cannot write to it, so you can pull it out at any time. Over SSH you find the files in `/media`.
+
 ## Timelapse videos
 
 Add this line to `printer.cfg`:

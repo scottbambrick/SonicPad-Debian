@@ -6,7 +6,7 @@ The tests run the finished system in an emulated computer with the same type of 
 
 | Test | What it does |
 |---|---|
-| `start` | Starts a freshly flashed pad. Checks that all programs run, Klipper works with the helper for the accelerometer and calculates the right input shaper from made-up vibrations, a file can be uploaded, a timelapse video can be made and the touchscreen shows a picture. Changes settings, restarts, and checks what was kept and what was not. |
+| `start` | Starts a freshly flashed pad. Checks that all programs run, Klipper works with the helper for the accelerometer and calculates the right input shaper from made-up vibrations, USB sticks can be read and pulled out, a file can be uploaded, a timelapse video can be made and the touchscreen shows a picture. Changes settings, restarts, and checks what was kept and what was not. |
 | `update` | Refuses a broken download. Installs an update, then lets it fail in two ways: a power cut before it is confirmed, and a program that does not run. Checks that the pad returns to the old system. Finally lets it succeed. |
 | `powercut` | Cuts the power 14 times, while starting and while busy, then checks the files. |
 | `replay` | Records every write to the storage during an update and heavy use. Then works out what the storage would look like if the power had gone at hundreds of points in between, including writes that had not fully arrived yet. At every point there must be a complete system to start, and the storage must repair itself. |

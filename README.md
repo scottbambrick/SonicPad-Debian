@@ -15,6 +15,7 @@ A replacement system for the **Creality Sonic Pad**. It runs standard Klipper on
 | Printer control | [Klipper](https://www.klipper3d.org/) and [Moonraker](https://moonraker.readthedocs.io/) |
 | Touchscreen | [HelixScreen](https://github.com/prestonbrown/helixscreen) |
 | Web page | [Fluidd](https://docs.fluidd.xyz/), at the pad's own address |
+| Printing from a USB stick | HelixScreen, which copies the file to the pad first |
 | Camera | [Crowsnest](https://docs.mainsail.xyz/crowsnest/) with µStreamer |
 | Timelapse videos | [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) |
 | Vibration measurement (input shaping) | Klipper with the accelerometer that Creality sells for the pad. [How to measure](docs/configuration.md#input-shaping-print-faster-without-ripples) |

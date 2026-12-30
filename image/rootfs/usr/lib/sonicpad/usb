@@ -1,0 +1,29 @@
+#!/bin/sh
+# usb add|remove DEVICE: makes the files on a USB stick readable under
+# /media/usb-DEVICE. Always read-only, so that pulling the stick out or a power
+# cut cannot damage it. HelixScreen copies a file to the pad before printing it.
+. /usr/lib/sonicpad/common.sh
+dev=/dev/$2
+folder=/media/usb-$2
+
+if [ "$1" = remove ]; then
+    umount -l "$folder" 2>/dev/null
+    rmdir "$folder" 2>/dev/null
+    exit 0
+fi
+
+type=$(blkid -p -o value -s TYPE "$dev")
+own="uid=$(id -u "$OWNER"),gid=$(id -g "$OWNER"),umask=022"
+case $type in
+    vfat)           options="$own,codepage=437,iocharset=utf8" ;;
+    exfat)          options="$own,iocharset=utf8"; modprobe exfat ;;
+    ntfs)           options="$own,nls=utf8" ;;
+    ext2|ext3|ext4) options=noload; type=ext4 ;;
+    *)              log "cannot read USB stick $2: ${type:-unknown} format"; exit 0 ;;
+esac
+mkdir -p "$folder"
+if ! mount -t "$type" -o "ro,nosuid,nodev,noexec,$options" "$dev" "$folder"; then
+    rmdir "$folder"
+    log "cannot read USB stick $2 ($type)"
+    exit 1
+fi

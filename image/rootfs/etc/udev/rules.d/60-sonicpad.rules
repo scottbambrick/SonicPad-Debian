@@ -1,2 +1,5 @@
 # The backlight. HelixScreen runs as "sonic", which is in the group "video".
 KERNEL=="disp", GROUP="video", MODE="0660"
+
+# A USB stick: make its files readable under /media, where HelixScreen looks.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{SYSTEMD_WANTS}+="sonicpad-usb@%k.service"

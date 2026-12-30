@@ -21,6 +21,7 @@ import os
 import pathlib
 import random
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -139,7 +140,8 @@ class Pad:
                 "video=vfb:1024x600M-32@60 vfb.videomemorysize=4915200 "
                 f"loglevel=6 cma=32M gpt=1 systemd.show_status=1 root=/dev/vda{self.parts['rootfs' + root][0]}",
                 "-display", "none", "-serial", f"file:{self.console}", "-no-reboot",
-                "-device", "virtio-tablet-pci",
+                "-qmp", f"unix:{self.work}/qmp,server=on,wait=off",
+                "-device", "virtio-tablet-pci", "-device", "usb-ehci,id=usb",
                 "-netdev", f"user,id=n,hostfwd=tcp:127.0.0.1:{self.ssh_port}-:22,"
                 f"hostfwd=tcp:127.0.0.1:{self.web_port}-:80,"
                 f"hostfwd=tcp:127.0.0.1:{self.api_port}-:7125",
@@ -155,6 +157,19 @@ class Pad:
             node = "w0"
         args += ["-device", f"virtio-blk-pci,drive={node}"]
         self.vm = subprocess.Popen(args)
+
+    def hardware(self, command, **arguments):
+        """Plug something in or pull it out."""
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(f"{self.work}/qmp")
+            stream = s.makefile("rw")
+            stream.readline()
+            for message in ({"execute": "qmp_capabilities"},
+                            {"execute": command, "arguments": arguments}):
+                stream.write(json.dumps(message) + "\n")
+                stream.flush()
+                while "return" not in (answer := json.loads(stream.readline())):
+                    assert "error" not in answer, answer
 
     def cut(self):
         """Pull the plug."""
@@ -297,6 +312,39 @@ def check_accelerometer(pad):
     need(40 < float(result.split()[-1]) < 70, "Klipper calculates the right input shaper")
 
 
+def check_usb_stick(pad):
+    print_file = pad.work / "café.gcode"
+    print_file.write_text("G28\n" * 1000)
+    for kind, device in (("vfat", "sda1"), ("exfat", "sda")):
+        stick = pad.work / f"{kind}.img"
+        with stick.open("wb") as f:
+            f.truncate(64 << 20)
+        if kind == "vfat":          # one partition, as on most sticks
+            subprocess.run(["sfdisk", "-q", str(stick)], input="2048,,c\n", text=True, check=True)
+            subprocess.run(["mkfs.vfat", "-F", "32", "-n", "PRINTS", "--offset", "2048", str(stick), "64512"],
+                           check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["mcopy", "-i", f"{stick}@@1M", str(print_file), "::"], check=True,
+                           env={**os.environ, "LC_ALL": "C.UTF-8"})
+        else:                       # no partitions
+            subprocess.run(["mkfs.exfat", "-q", str(stick)], check=True, stdout=subprocess.DEVNULL)
+        folder = f"/media/usb-{device}"
+        pad.hardware("blockdev-add", driver="raw", **{"node-name": kind},
+                     file={"driver": "file", "filename": str(stick)})
+        pad.hardware("device_add", driver="usb-storage", bus="usb.0", id=f"stick-{kind}", drive=kind,
+                     removable=True)
+        pad.until(f"the {kind} stick to appear", lambda: pad.ssh(f"findmnt -no FSTYPE {folder}") == kind, 60)
+        need("ro" in pad.ssh(f"findmnt -no OPTIONS {folder}").split(","), f"a {kind} stick is opened read-only")
+        if kind == "vfat":
+            need(pad.ssh(f"cat {folder}/café.gcode | wc -c") == "4000", "its files can be read")
+        pad.until("HelixScreen to see the stick", lambda: pad.ssh(
+            f"journalctl -b -u helixscreen -q -o cat | grep 'Drive inserted.*{folder}'"), 60)
+        pad.hardware("device_del", id=f"stick-{kind}")
+        pad.until("the stick to be gone", lambda: pad.ssh(
+            f"findmnt {folder} || test -e /dev/sda || echo gone") == "gone", 60)
+        say(f"ok: HelixScreen sees a {kind} stick, and it can be pulled out")
+    need(pad.ssh("systemctl --failed --plain --no-legend | grep usb; true") == "", "nothing failed because of it")
+
+
 def test_start(pad):
     pad.flash()
     pad.on()
@@ -327,6 +375,8 @@ def test_start(pad):
     say("Using most memory:\n" + pad.ssh("ps -eo rss,args --sort=-rss | head -n 12 | cut -c1-110"))
 
     check_accelerometer(pad)
+
+    check_usb_stick(pad)
 
     # Uploading through the web page, as a slicer does
     subprocess.run(["curl", "-fsS", "-F", "file=@-;filename=test.gcode", "-o", "/dev/null",
