@@ -36,7 +36,8 @@ other_slot() { [ "$(current_slot)" = A ] && echo B || echo A; }
 next_slot() { fw_printenv root_partition 2>/dev/null | sed -n 's/^root_partition=rootfs//p'; }
 
 set_next_slot() {
-    printf 'boot_partition boot%s\nroot_partition rootfs%s\nsystemAB_next %s\n' "$1" "$1" "$1" > /run/sonicpad-env
+    # Debian's fw_setenv wants name=value and skips other lines without a word
+    printf 'boot_partition=boot%s\nroot_partition=rootfs%s\nsystemAB_next=%s\n' "$1" "$1" "$1" > /run/sonicpad-env
     fw_setenv -s /run/sonicpad-env && sync && [ "$(next_slot)" = "$1" ]
 }
 

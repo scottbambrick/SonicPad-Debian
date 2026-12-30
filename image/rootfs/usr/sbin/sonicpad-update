@@ -65,7 +65,7 @@ start_trial() {
         rm -f "$STATE/trial-needs-network"
     fi
     echo "$spare" | write_atomic "$TRIAL"
-    set_next_slot "$spare" || { rm -f "$TRIAL"; set_next_slot "$here"; die "cannot change the slot"; }
+    set_next_slot "$spare" || { rm -f "$TRIAL"; set_next_slot "$here" || true; die "cannot change the slot"; }
     echo "Restarting into slot $spare. If it does not work, the pad returns to slot $here."
     systemctl reboot
 }
