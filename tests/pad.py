@@ -540,10 +540,12 @@ if __name__ == "__main__":
     try:
         tests[sys.argv[1]](pad)
         say("PASSED")
-    except SystemExit:
-        pad.explain()
+    except BaseException:
+        if pad.console.exists():
+            pad.explain()
         raise
     finally:
         if pad.vm and pad.vm.poll() is None:
             pad.cut()
-        shutil.copy(pad.console, pad.folder / f"console-{sys.argv[1]}.txt")
+        if pad.console.exists():
+            shutil.copy(pad.console, pad.folder / f"console-{sys.argv[1]}.txt")

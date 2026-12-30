@@ -148,6 +148,16 @@ def self_test(folder):
     return ok
 
 
+def sizes_fit(folder):
+    """No file may be bigger than its partition, or it damages the next one."""
+    ok = True
+    for name, size, file in LAYOUT:
+        if file and (folder / file).stat().st_size > size * 512:
+            print(f"{file} is too big for {name}: {(folder / file).stat().st_size} of {size * 512} bytes")
+            ok = False
+    return ok
+
+
 # First sector and size of each partition on a pad running Creality's firmware.
 STOCK = {
     "boot-resource": (41984, 4096), "boot-resource1": (46080, 4096),
@@ -163,7 +173,10 @@ if __name__ == "__main__":
     args.add_argument("folder", type=pathlib.Path,
                       help="the unpacked kernel_tools folder")
     args.add_argument("--self-test", action="store_true")
+    args.add_argument("--check-sizes", action="store_true")
     args = args.parse_args()
+    if args.check_sizes:
+        sys.exit(0 if sizes_fit(args.folder) else 1)
     if args.self_test:
         sys.exit(0 if self_test(args.folder) else 1)
     (args.folder / "sys_partition_for_dragon.fex").write_text(text(LAYOUT))

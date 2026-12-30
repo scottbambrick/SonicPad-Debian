@@ -14,6 +14,7 @@ trap 'rm -rf "$kit"' EXIT
 tar -xzf "$here/../src/archives/kernel_tools.tar.gz" -C "$kit"
 python3 "$here/tools/flashtables.py" "$kit" --self-test
 python3 "$here/tools/flashtables.py" "$kit"
+python3 "$here/tools/bootlogo.py" "$kit"
 
 # Boot loader settings: start slot A. It finds the partition by name.
 python3 "$here/tools/bootenv.py" "$kit/env.fex" boot_partition=bootA \
@@ -25,6 +26,8 @@ cp "$kit/images/boot.img" "$kit/boot.fex"
 # Tells the first start that this pad was just flashed (see rootfs/usr/lib/sonicpad/init)
 printf 'SONICPAD-FRESH-FLASH' > "$kit/settings.fex"
 truncate -s 1M "$kit/settings.fex"
+
+python3 "$here/tools/flashtables.py" "$kit" --check-sizes
 
 (cd "$kit" && ./tools/dragon image.cfg sys_partition_for_dragon.fex) > "$out/packing.log" 2>&1 ||
     { tail -n 40 "$out/packing.log"; exit 1; }
