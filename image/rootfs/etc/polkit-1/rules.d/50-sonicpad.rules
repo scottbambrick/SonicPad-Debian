@@ -7,7 +7,10 @@ polkit.addRule(function(action, subject) {
     if (action.id === "org.freedesktop.systemd1.manage-units") {
         var units = ["klipper.service", "moonraker.service", "crowsnest.service",
                      "moonraker-obico.service", "helixscreen.service", "nginx.service"];
-        return units.indexOf(action.lookup("unit")) >= 0 ? polkit.Result.YES
+        // Moonraker asks once without a unit, to see if it may do this at all.
+        // A real request always names the unit.
+        var unit = action.lookup("unit");
+        return unit === undefined || units.indexOf(unit) >= 0 ? polkit.Result.YES
                                                          : polkit.Result.NOT_HANDLED;
     }
     if (action.id.indexOf("org.freedesktop.login1.power-off") === 0 ||

@@ -267,6 +267,11 @@ def test_start(pad):
     say(f"Moonraker: {info}")
     need(not info["failed_components"], "every part of Moonraker loaded")
     need("timelapse" in info["components"], "timelapse is there")
+    need(not info["warnings"], "Moonraker has no warnings")
+    pid = pad.ssh("systemctl show -p MainPID --value klipper")
+    subprocess.run(["curl", "-fsS", "-X", "POST", "-o", "/dev/null",
+                    f"http://127.0.0.1:{pad.web_port}/machine/services/restart?service=klipper"], check=True)
+    need(pad.ssh("systemctl show -p MainPID --value klipper") not in (pid, "0"), "Fluidd can restart Klipper")
     need("Unable to open config" not in pad.ssh("tail -n 50 ~/printer_data/logs/klippy.log"),
          "Klipper reads its settings")
     say(pad.ssh("free -m; df -h / /data /persist; systemd-analyze | head -n 1"))
@@ -284,7 +289,7 @@ def test_start(pad):
     need("Usage" in pad.ssh("brightness -h 2>&1; true") or pad.ssh("command -v brightness"),
          "the brightness tool is there")
     pad.until("the touchscreen program to draw", lambda: pad.ssh(
-        "journalctl -b -t helix-launcher -t helixscreen -u helixscreen --no-pager | tail -n 1"), 120)
+        "journalctl -b -u helixscreen --no-pager -q -o cat | tail -n 1"), 120)
     time.sleep(60)
     pad.screenshot(pad.folder / "touchscreen.png")
     say("Touchscreen log:\n" + pad.ssh("journalctl -b -u helixscreen --no-pager -o cat | tail -n 40 | cut -c1-200"))

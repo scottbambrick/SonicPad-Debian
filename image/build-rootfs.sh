@@ -144,7 +144,7 @@ done
 step "Putting the pad's system together"
 run "$target" groupadd -f moonraker-admin
 run "$target" useradd -m -u 1000 -s /bin/bash \
-    -G sudo,dialout,tty,video,render,input,audio,netdev,plugdev,moonraker-admin sonic
+    -G sudo,dialout,tty,video,render,input,audio,netdev,plugdev,systemd-journal,moonraker-admin sonic
 echo 'sonic:pad' | run "$target" chpasswd
 echo "$KLIPPER_VERSION" > "$builder/$H/klipper/klippy/.version"
 echo "__version__ = \"$MOONRAKER_VERSION\"" > "$builder/$H/moonraker/moonraker/__version__.py"
@@ -156,7 +156,7 @@ rsync -a --include="$janus/rpi.debian.12.64-bit/***" --exclude="$janus/*" --excl
     "$builder/$H/moonraker-obico/" "$target/$H/moonraker-obico/"
 ln -s rpi.debian.12.64-bit "$target/$H/moonraker-obico$janus/NA.debian.12.64-bit"
 test -x "$target/$H/moonraker-obico$janus/NA.debian.12.64-bit/bin/janus"
-rsync -a --exclude=.git --exclude=/klipper/{src,lib,out,config,docs,test} \
+rsync -a --exclude=.git --exclude=/klipper/{src,lib,out,test} \
     --exclude=/moonraker/{docs,tests} \
     "$builder/$H"/{klipper,moonraker,crowsnest} "$target/$H/"
 site='lib/python3*/site-packages'

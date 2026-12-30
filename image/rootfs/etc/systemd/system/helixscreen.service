@@ -14,6 +14,9 @@ Environment=HELIX_SERVICE_RESTARTS=1
 # The system is read-only; a new HelixScreen comes with a new image.
 Environment=HELIX_DISABLE_AUTO_UPDATES=1
 Environment=HELIX_LOG_DEST=journal
+# The pad's screen is /dev/fb0. /dev/dri/card0 is only the graphics chip, with
+# no screen on it, and HelixScreen would try that first.
+Environment=HELIX_DISPLAY_BACKEND=fbdev
 EnvironmentFile=-/home/sonic/printer_data/config/helixscreen/sonicpad.env
 ExecStartPre=/bin/mkdir -p /home/sonic/printer_data/config/helixscreen
 ExecStart=/home/sonic/helixscreen/bin/helix-launcher.sh

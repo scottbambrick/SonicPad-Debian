@@ -8,6 +8,8 @@ This is the easiest way and costs nothing for a public copy.
 2. Make your change on a new branch.
 3. Open the **Actions** tab. After about half an hour the image is under **Artifacts**.
 
+To publish a version, push a tag such as `v2027.1`. GitHub builds and tests it again. It goes on your releases page only if every test passes. A tag with `test` in its name is marked as a test version.
+
 ## On your own computers
 
 The build has two steps, because Allwinner's packing program only runs on Intel or AMD computers.
@@ -34,6 +36,7 @@ The build has two steps, because Allwinner's packing program only runs on Intel 
 | `image/versions.env` | The version of every program |
 | `image/build-rootfs.sh` | Builds the system |
 | `image/make-image.sh` | Packs it for flashing and updating |
+| `image/release.sh` | Collects the files for the releases page |
 | `image/rootfs/` | Our own files, copied onto the system as they are |
 | `image/printer-firmware/` | Settings for each printer board |
 | `image/tools/` | Flashing tables, boot settings and image check |

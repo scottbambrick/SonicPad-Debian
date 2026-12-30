@@ -2,15 +2,12 @@ name: Build and test
 
 on:
   push:
-    branches-ignore: [main]
+    branches: ["**"]
+    tags: ["v2*"]       # a tag such as v2027.1 also publishes the result
     paths: ["image/**", "tests/**", "src/**", ".github/workflows/image.yml"]
   pull_request:
     paths: ["image/**", "tests/**", "src/**", ".github/workflows/image.yml"]
   workflow_dispatch:
-    inputs:
-      release:
-        description: "Version to release, for example 2027.1 (leave empty to only build and test)"
-        required: false
 
 permissions:
   contents: read
@@ -28,9 +25,11 @@ jobs:
             image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
           python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
       - id: version
-        env:
-          RELEASE: ${{ inputs.release }}
-        run: echo "version=${RELEASE:-test-${GITHUB_SHA::7}}" >> "$GITHUB_OUTPUT"
+        run: |
+          version=build-${GITHUB_SHA::7}
+          [ "$GITHUB_REF_TYPE" != tag ] || version=${GITHUB_REF_NAME#v}
+          [[ $version =~ ^[A-Za-z0-9.-]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   system:
     name: Build the system
@@ -121,3 +120,25 @@ jobs:
             out/touchscreen.png
           retention-days: 7
           if-no-files-found: ignore
+
+  # Only for a tag, and only after every test has passed
+  release:
+    name: Publish
+    needs: [scripts, image, test]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.scripts.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: image, path: out }
+      - run: image/release.sh "$VERSION" out
+      - run: |
+          options=(--title "$VERSION" --notes-file out/notes.md --verify-tag)
+          [[ $VERSION != *test* ]] || options+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" out/release/*
