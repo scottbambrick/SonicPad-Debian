@@ -294,16 +294,24 @@ def check_accelerometer(pad):
     def state():
         info = pad.api("/printer/info")
         return info["state"], info["state_message"]
+
+    def wait(what, test):
+        try:
+            pad.until(what, test, 180)
+        except SystemExit:
+            say(f"Klipper says: {state()}\n" + pad.ssh("journalctl -b -u klipper -q -o cat | tail -n 8; "
+                                                       "tail -n 40 ~/printer_data/logs/klippy.log"))
+            raise
     pad.ssh(f"cp {folder}/printer.cfg /tmp/printer.cfg")
     # A second helper plays the part of the printer's board.
     pad.sudo("systemd-run -q --unit=test-printer /usr/bin/klipper_mcu -I /tmp/test_printer")
     printer = ("[include fluidd.cfg]\n[mcu]\nserial: /tmp/test_printer\n"
                "[printer]\nkinematics: none\nmax_velocity: 300\nmax_accel: 1000\n")
     klipper(printer + "[mcu rpi]\nserial: /tmp/klipper_host_mcu")
-    pad.until("Klipper to be ready with the accelerometer's helper", lambda: state()[0] == "ready", 180)
+    wait("Klipper to be ready with the accelerometer's helper", lambda: state()[0] == "ready")
     say("ok: Klipper works together with the accelerometer's helper")
     klipper(printer + "[include accelerometer.cfg]")
-    pad.until("Klipper to look for the sensor", lambda: "Unable to open spi device" in state()[1], 180)
+    wait("Klipper to look for the sensor", lambda: "Unable to open spi device" in state()[1])
     say("ok: the accelerometer settings are right, only the sensor itself is missing here")
     # The pad's temperature, from a made-up sensor because this machine has none
     pad.ssh(f"echo 53000 > /tmp/heat; sed s,/sys/class/thermal/thermal_zone0/temp,/tmp/heat, "
@@ -312,7 +320,7 @@ def check_accelerometer(pad):
     pad.ssh("cd ~/printer_data/plugins/klipper; echo 'raise Exception(1)' > bed_mesh.py; "
             "printf 'def load_config(config):\\n    return config.getint(\"number\")\\n' > my_plugin.py")
     klipper(printer.replace("fluidd.cfg", "mainsail.cfg") + "[include test.cfg]\n[my_plugin]\nnumber: 7")
-    pad.until("Klipper to be ready with a plugin", lambda: state()[0] == "ready", 180)
+    wait("Klipper to be ready with a plugin", lambda: state()[0] == "ready")
     heat = pad.api("/printer/objects/query?temperature_sensor%20pad")["status"]["temperature_sensor pad"]
     need(heat["temperature"] == 53, "a plugin works, and Klipper reports the pad's temperature")
     need(pad.ssh("test -L ~/klipper/klippy/extras/bed_mesh.py || echo own") == "own",
