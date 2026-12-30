@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          sudo apt-get update -q
+          sudo apt-get update -qq
           sudo apt-get install -yq mmdebstrap debian-archive-keyring squashfs-tools unzip rsync > /dev/null
       - run: sudo image/build-rootfs.sh "${{ needs.scripts.outputs.version }}" out
       - uses: actions/upload-artifact@v7
@@ -65,7 +65,7 @@ jobs:
         with: { name: system, path: out }
       - run: |
           sudo dpkg --add-architecture i386
-          sudo apt-get update -q
+          sudo apt-get update -qq
           sudo apt-get install -yq libc6:i386 libstdc++6:i386 zlib1g:i386 > /dev/null
       - run: image/make-image.sh "${{ needs.scripts.outputs.version }}" out
       - uses: actions/upload-artifact@v7
@@ -91,7 +91,7 @@ jobs:
           key: kernel-${{ hashFiles('tests/build-kernel.sh', 'tests/kernel-extra.config') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -q
+          sudo apt-get update -qq
           sudo apt-get install -yq gcc-9-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison bc libssl-dev > /dev/null
           tests/build-kernel.sh kernel
       - uses: actions/upload-artifact@v7
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: kernel, path: out }
       - run: |
-          sudo apt-get update -q
+          sudo apt-get update -qq
           sudo apt-get install -yq --no-install-recommends qemu-system-arm qemu-system-modules-opengl ipxe-qemu sshpass e2fsprogs > /dev/null
           tar -xf out/sonicpad-debian-update-*.tar -C out rootfs.squashfs
       - run: python3 -u tests/pad.py "${{ matrix.test }}" out

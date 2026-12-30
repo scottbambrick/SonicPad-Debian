@@ -61,7 +61,8 @@ mmdebstrap --variant=buildd --include="$(join "${tools[@]}")" \
     "$DEBIAN" "$builder" "${mirrors[@]}" > "$out/builder.log" 2>&1 &
 pid=$!
 mmdebstrap --variant=minbase --include="$(join "${packages[@]}")" "${slim[@]}" \
-    --aptopt='Apt::Install-Recommends "false"' "$DEBIAN" "$target" "${mirrors[@]}" 2>&1 | tail -n 5
+    --aptopt='Apt::Install-Recommends "false"' "$DEBIAN" "$target" "${mirrors[@]}" \
+    > "$out/target.log" 2>&1 || { tail -n 60 "$out/target.log"; exit 1; }
 wait $pid || { tail -n 40 "$out/builder.log"; exit 1; }
 for m in "$builder" "$target"; do
     mount -t proc proc "$m/proc"
