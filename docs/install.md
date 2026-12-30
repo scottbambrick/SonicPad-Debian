@@ -52,7 +52,7 @@ On Windows 11, **Memory integrity** can also block the driver. It is under **Win
 
 ## 4. First start
 
-The first start takes longer than later ones, because the pad prepares its storage and makes its own passwords and keys. HelixScreen then appears and asks for your Wi-Fi network and printer.
+The first start takes longer than later ones, because the pad prepares its storage and makes its own security keys. HelixScreen then appears and asks for your Wi-Fi network and printer.
 
 Next: [Set it up](configuration.md). Start with changing the password.
 
