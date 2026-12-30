@@ -160,7 +160,7 @@ rsync -a --exclude=.git --exclude=/klipper/{src,lib,out,config,docs,test} \
     "$builder/$H"/{klipper,moonraker,crowsnest} "$target/$H/"
 site='lib/python3*/site-packages'
 for e in "${envs[@]}"; do
-    rsync -a --exclude="/$e/$site"/{pip,setuptools,wheel}{,-*} --exclude=/klippy-env/"$site"/numpy/**/tests \
+    rsync -a --exclude="/$e/$site"/{pip,wheel}{,-*} --exclude=/klippy-env/"$site"/numpy/**/tests \
         "$builder/$H/$e" "$target/$H/"
 done
 install -m 755 -s "$builder/$H/ustreamer/ustreamer" "$target/usr/bin/ustreamer"
