@@ -259,7 +259,7 @@ def test_start(pad):
     need(set(failed) <= {"systemd-modules-load.service"}, "no unexpected failures")
     need(pad.ssh("findmnt -no FSTYPE /rom") == "squashfs", "the system is read-only")
     need(pad.ssh("findmnt -no FSTYPE /") == "overlay", "changes go to memory")
-    need(pad.ssh("findmnt -no FSTYPE /data /persist").split() == ["ext4", "ext4"],
+    need(pad.ssh("findmnt -no FSTYPE /data; findmnt -no FSTYPE /persist").split() == ["ext4", "ext4"],
          "files and settings are on the storage")
     with urllib.request.urlopen(f"http://127.0.0.1:{pad.web_port}/", timeout=10) as r:
         need(b"luidd" in r.read(), "Fluidd opens")
@@ -419,7 +419,7 @@ def test_powercut(pad, rounds=14):
     pad.ready()
     check_services(pad)
     need(whole(pad.ssh("cat ~/printer_data/config/busy.cfg") + "\n"), "the file being replaced is whole")
-    need(pad.ssh("findmnt -no FSTYPE /data /persist").split() == ["ext4", "ext4"], "all storage is in use")
+    need(pad.ssh("findmnt -no FSTYPE /data; findmnt -no FSTYPE /persist").split() == ["ext4", "ext4"], "all storage is in use")
     say(pad.ssh("journalctl -b -k --no-pager -o cat | grep sonicpad:"))
     pad.sudo("systemctl poweroff", check=False)
     pad.wait_off()
