@@ -189,6 +189,10 @@ test -x "$target/$H/moonraker-obico$janus/NA.debian.12.64-bit/bin/janus"
 rsync -a --exclude=.git --exclude=/klipper/{src,lib,out,test} \
     --exclude=/{moonraker,KlipperScreen,mobileraker_companion}/{docs,tests,assets,.github} \
     "$builder/$H"/{klipper,moonraker,crowsnest,KlipperScreen,mobileraker_companion} "$target/$H/"
+# Crowsnest asks git for its version and stops if git is missing. The image has no git.
+version_file=$target/$H/crowsnest/crowsnest/logging_helper.py
+sed -i "s/\"git describe --always --tags\"/\"echo ${CROWSNEST_COMMIT:0:12}\"/" "$version_file"
+grep -q "\"echo ${CROWSNEST_COMMIT:0:12}\"" "$version_file"
 site='lib/python3*/site-packages'
 for e in "${envs[@]}"; do
     rsync -a --exclude="/$e/$site"/{pip,wheel}{,-*} --exclude=/klippy-env/"$site"/numpy/**/tests \
