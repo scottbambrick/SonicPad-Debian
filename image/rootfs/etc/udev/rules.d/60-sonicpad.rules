@@ -1,0 +1,2 @@
+# The backlight. HelixScreen runs as "sonic", which is in the group "video".
+KERNEL=="disp", GROUP="video", MODE="0660"
