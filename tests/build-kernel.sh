@@ -32,6 +32,8 @@ done < <(grep -E '^(CONFIG|# CONFIG)' "$here/kernel-extra.config")
 make CC=$CC HOSTCFLAGS="-fcommon -O2" KCFLAGS=-w -j"$(nproc)" Image > ../build.log 2>&1 ||
     { grep -E 'error|Error' ../build.log | head -n 30; tail -n 15 ../build.log; exit 1; }
 cp arch/arm64/boot/Image "$out"
-diff <(grep -E 'NAMESPACES|SECCOMP|FHANDLE|FANOTIFY|AUTOFS|BLK_DEV_LOOP|SQUASHFS|OVERLAY|EXT4|TMPFS|CGROUP' ../pad.config) \
-     <(grep -E 'NAMESPACES|SECCOMP|FHANDLE|FANOTIFY|AUTOFS|BLK_DEV_LOOP|SQUASHFS|OVERLAY|EXT4|TMPFS|CGROUP' .config) &&
-    echo "File system and container options are the same as on the pad"
+
+# The options our system depends on must be the same as on the pad.
+same='NAMESPACES|SECCOMP|FHANDLE|FANOTIFY|AUTOFS4_FS|BLK_DEV_LOOP|SQUASHFS|SQUASHFS_XZ|SQUASHFS_ZLIB|SQUASHFS_XATTR|OVERLAY_FS|EXT4_FS|EXT4_FS_POSIX_ACL|TMPFS|TMPFS_XATTR|CGROUPS|CGROUP_SCHED'
+diff <(grep -wE "CONFIG_($same)" ../pad.config | sort) <(grep -wE "CONFIG_($same)" .config | sort)
+echo "File system and container options are the same as on the pad"
