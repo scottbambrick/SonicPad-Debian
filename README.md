@@ -4,6 +4,10 @@ A replacement system for the **Creality Sonic Pad**. It runs standard Klipper on
 
 > **Status: test version.** It passes its tests in an emulated pad. It has not run on a real Sonic Pad yet. Until that changes, only use it if you are comfortable going back to Creality's firmware over USB.
 
+![The first screen: choosing a language](docs/images/touchscreen.png)
+
+*The first screen, as drawn in the emulated pad.*
+
 ## What you get
 
 | Part | Program |
@@ -15,7 +19,7 @@ A replacement system for the **Creality Sonic Pad**. It runs standard Klipper on
 | Timelapse videos | [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) |
 | Print failure detection | [Obico](https://www.obico.io/), off until you set it up |
 
-The exact versions are in [`image/versions.env`](image/versions.env).
+The exact versions are in [`image/versions.env`](image/versions.env). The whole system takes about 300 MB of storage. With everything running it uses about 200 MB of the 2 GB of memory.
 
 ## How it differs from other Debian images for the Sonic Pad
 

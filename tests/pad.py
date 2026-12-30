@@ -218,7 +218,7 @@ class Pad:
         for y in range(height):
             line = raw[y * width * 4:(y + 1) * width * 4]
             rgb = bytearray(width * 3)
-            rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
+            rgb[0::3], rgb[1::3], rgb[2::3] = line[0::4], line[1::4], line[2::4]
             rows += b"\0" + rgb
 
         def chunk(kind, data):
