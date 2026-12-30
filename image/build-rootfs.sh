@@ -28,10 +28,12 @@ unmount() {
 }
 trap unmount EXIT
 
+# Packages are only accepted with Debian's own signature
+keys=[signed-by=/usr/share/keyrings/debian-archive-keyring.gpg]
 mirrors=(
-    "deb http://deb.debian.org/debian $DEBIAN main"
-    "deb http://deb.debian.org/debian $DEBIAN-updates main"
-    "deb http://security.debian.org/debian-security $DEBIAN-security main"
+    "deb $keys http://deb.debian.org/debian $DEBIAN main"
+    "deb $keys http://deb.debian.org/debian $DEBIAN-updates main"
+    "deb $keys http://security.debian.org/debian-security $DEBIAN-security main"
 )
 # Packages on the pad, with the reason they are there
 packages=(
