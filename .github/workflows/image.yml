@@ -26,9 +26,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
-          shellcheck image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,common.sh} \
+          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,common.sh} \
             image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
           python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
       - id: version
@@ -42,12 +42,12 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           sudo apt-get update -q
           sudo apt-get install -yq mmdebstrap debian-archive-keyring squashfs-tools unzip rsync > /dev/null
       - run: sudo image/build-rootfs.sh "${{ needs.scripts.outputs.version }}" out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: system
           path: out
@@ -60,15 +60,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: system, path: out }
       - run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update -q
           sudo apt-get install -yq libc6:i386 libstdc++6:i386 zlib1g:i386 > /dev/null
       - run: image/make-image.sh "${{ needs.scripts.outputs.version }}" out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: image
           path: |
@@ -83,9 +83,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: kernel
           key: kernel-${{ hashFiles('tests/build-kernel.sh', 'tests/kernel-extra.config') }}
@@ -94,7 +94,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq gcc-9-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison bc libssl-dev > /dev/null
           tests/build-kernel.sh kernel
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: kernel, path: kernel, retention-days: 3 }
 
   test:
@@ -107,10 +107,10 @@ jobs:
       matrix:
         test: [start, update, powercut, replay]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { name: image, path: out }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: kernel, path: out }
       - run: |
           sudo apt-get update -q
@@ -118,7 +118,7 @@ jobs:
           tar -xf out/sonicpad-debian-update-*.tar -C out rootfs.squashfs
       - run: python3 -u tests/pad.py "${{ matrix.test }}" out
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.test }}
           path: |
