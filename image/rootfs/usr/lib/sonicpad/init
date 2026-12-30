@@ -12,7 +12,7 @@
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 NEW=/mnt/new
 
-log() { echo "sonicpad: $*" > /dev/kmsg 2>/dev/null || echo "sonicpad: $*"; }
+log() { echo "<4>sonicpad: $*" > /dev/kmsg 2>/dev/null || echo "sonicpad: $*"; }
 
 # partition NAME -> /dev/node
 partition() {
@@ -97,9 +97,9 @@ while ! partition UDISK > /dev/null && [ $n -lt 50 ]; do n=$((n + 1)); sleep 0.1
 
 open_storage
 
-mount --move /proc $NEW/proc
-mount --move /sys $NEW/sys
-mount --move /dev $NEW/dev
+mount -n --move /proc $NEW/proc
+mount -n --move /sys $NEW/sys
+mount -n --move /dev $NEW/dev
 cd $NEW || log "cannot enter the new root"
 pivot_root . rom
 exec chroot . /bin/sh -c '/usr/lib/sonicpad/prepare; exec /lib/systemd/systemd' \

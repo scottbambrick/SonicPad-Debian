@@ -38,6 +38,7 @@ mirrors=(
 # Packages on the pad, with the reason they are there
 packages=(
     systemd systemd-sysv systemd-timesyncd udev dbus polkitd kmod tzdata  # the basics
+    haveged                                                       # random numbers, the pad has no source
     e2fsprogs libubootenv-tool                                    # storage, choice of slot
     network-manager wpasupplicant iw iproute2 iputils-ping avahi-daemon   # network
     openssh-server sudo                                           # remote access
@@ -173,7 +174,7 @@ step "Our own files"
 rsync -a --chown=root:root --chmod=D755,F644 "$here/rootfs/" "$target/"
 cp "$builder/$H/timelapse/klipper_macro/timelapse.cfg" "$builder/$H/fluidd-config/fluidd.cfg" \
     "$target/usr/share/sonicpad/config/"
-chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm} "$target"/usr/sbin/sonicpad-update
+chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm,keys} "$target"/usr/sbin/sonicpad-update
 rsync -a --chown=root:root "$here/../src/base_rootfs/lib/"{firmware,modules} "$target/usr/lib/"
 run "$target" depmod 4.9.191
 mkdir -p "$target"/{persist,data,rom} "$target/$H"/{printer_data,.cache,.ssh} "$target/etc/wifi" \
@@ -190,7 +191,7 @@ run "$target" getent shadow sonic | cut -d: -f2 > "$target/usr/share/sonicpad/de
 chmod 600 "$target/usr/share/sonicpad/default-password"
 run "$target" systemctl enable klipper moonraker crowsnest moonraker-obico helixscreen nginx \
     ssh NetworkManager systemd-timesyncd avahi-daemon \
-    sonicpad-hardware sonicpad-save.path sonicpad-confirm
+    haveged sonicpad-keys sonicpad-hardware sonicpad-save.path sonicpad-confirm
 # Nothing to do on a read-only system, or not possible with this kernel
 run "$target" systemctl mask apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer \
     e2scrub_all.timer e2scrub_reap.service systemd-pstore.service \

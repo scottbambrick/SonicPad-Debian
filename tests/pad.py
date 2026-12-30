@@ -136,7 +136,7 @@ class Pad:
         args = ["qemu-system-aarch64", "-M", "virt,gic-version=3", "-cpu", "cortex-a53",
                 "-smp", "4", "-m", "2048", "-kernel", str(self.folder / "kernel"),
                 "-append", "console=ttyAMA0,115200 rootwait init=/sbin/init rdinit=/rdinit "
-                f"loglevel=6 cma=32M gpt=1 root=/dev/vda{self.parts['rootfs' + root][0]}",
+                f"loglevel=6 cma=32M gpt=1 systemd.show_status=1 root=/dev/vda{self.parts['rootfs' + root][0]}",
                 "-display", "none", "-serial", f"file:{self.console}", "-no-reboot",
                 "-qmp", f"unix:{self.work}/qmp,server=on,wait=off",
                 "-device", "virtio-gpu-pci,xres=1024,yres=600",

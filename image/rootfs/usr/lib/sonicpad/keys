@@ -1,0 +1,10 @@
+#!/bin/sh
+# Makes the SSH keys on the first start, and saves some randomness for the next
+# start. Waits for good random numbers, so it runs beside everything else.
+. /usr/lib/sonicpad/common.sh
+if ! ls /etc/ssh/ssh_host_*_key > /dev/null 2>&1; then
+    ssh-keygen -A > /dev/null
+    /usr/lib/sonicpad/save
+fi
+umask 077
+head -c 512 /dev/urandom | write_atomic "$STATE/seed"

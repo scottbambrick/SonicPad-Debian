@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,common.sh} \
+          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,keys,common.sh} \
             image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
           python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
       - id: version

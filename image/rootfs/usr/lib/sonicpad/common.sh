@@ -12,7 +12,7 @@ KEEP="etc/hostname etc/machine-id etc/localtime etc/timezone etc/wifi/xr_wifi.co
       etc/ssh/ssh_host_rsa_key etc/ssh/ssh_host_rsa_key.pub
       home/$OWNER/.ssh/authorized_keys"
 
-log() { echo "sonicpad: $*" > /dev/kmsg 2>/dev/null || echo "sonicpad: $*"; }
+log() { echo "<4>sonicpad: $*" > /dev/kmsg 2>/dev/null || echo "sonicpad: $*"; }
 
 partition() {
     for u in /sys/class/block/*/uevent; do

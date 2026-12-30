@@ -35,9 +35,11 @@ if [ -s "$STATE/password" ]; then
 fi
 hostname -F /etc/hostname
 
-# 3. First start: give this pad its own identity
+# 3. First start: give this pad its own identity. Nothing here may wait for
+#    random numbers: this kernel needs a while before it has good ones. The
+#    SSH keys are made later, by sonicpad-keys.
+cat "$STATE/seed" /sys/block/mmcblk0/device/cid /proc/interrupts > /dev/urandom 2>/dev/null
 [ -s /etc/machine-id ] || systemd-machine-id-setup > /dev/null 2>&1
-ls /etc/ssh/ssh_host_*_key > /dev/null 2>&1 || ssh-keygen -A > /dev/null
 if ! [ -s "$STATE/files/etc/wifi/xr_wifi.conf" ]; then
     # Without this every pad would use the same Wi-Fi hardware address.
     # x2:... marks an address that was not issued by a manufacturer.

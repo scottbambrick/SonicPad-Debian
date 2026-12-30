@@ -1,0 +1,12 @@
+[Unit]
+Description=Make this pad's SSH keys
+After=haveged.service
+Before=ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/sonicpad/keys
+
+[Install]
+RequiredBy=ssh.service
