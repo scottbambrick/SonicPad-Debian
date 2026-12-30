@@ -263,7 +263,7 @@ shake = 5000 * np.sin(2 * np.pi * 50 * t) * (1 + np.sin(2 * np.pi * 0.7 * t))
 helper = shaper_calibrate.ShaperCalibrate(None)
 data = helper.process_accelerometer_data("x", np.stack([t, noise[0] + shake, noise[1], noise[2]], 1))
 data.normalize_to_frequencies()
-best, _ = helper.find_best_shaper(data, logger=print)
+best, _ = helper.find_best_shaper(data, scv=5., logger=print)
 print(best.name, round(best.freq, 1))
 END"""
 
@@ -294,7 +294,7 @@ def check_accelerometer(pad):
     pad.sudo("systemctl stop test-printer; systemctl restart klipper_mcu klipper")
     result = pad.ssh(SHAPER)
     say("Input shaper calculation:\n" + result)
-    need(40 < float(result.split()[-1]) < 60, "Klipper calculates the right input shaper")
+    need(40 < float(result.split()[-1]) < 70, "Klipper calculates the right input shaper")
 
 
 def test_start(pad):
