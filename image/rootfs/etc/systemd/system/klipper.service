@@ -1,0 +1,18 @@
+[Unit]
+Description=Klipper printer control
+Documentation=https://www.klipper3d.org/
+After=network.target
+
+[Service]
+User=sonic
+SupplementaryGroups=dialout tty
+WorkingDirectory=/home/sonic/klipper
+ExecStart=/home/sonic/klippy-env/bin/python klippy/klippy.py /home/sonic/printer_data/config/printer.cfg -I /home/sonic/printer_data/comms/klippy.serial -l /home/sonic/printer_data/logs/klippy.log -a /home/sonic/printer_data/comms/klippy.sock
+Restart=always
+RestartSec=10
+# Printing comes first when the pad is busy.
+Nice=-5
+OOMScoreAdjust=-800
+
+[Install]
+WantedBy=multi-user.target

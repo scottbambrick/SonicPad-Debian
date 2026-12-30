@@ -1,0 +1,21 @@
+// Lets Moonraker and the touchscreen, which run as "sonic", do their work:
+// restart the printer services, power off or restart, manage Wi-Fi, set the clock.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "sonic") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (action.id === "org.freedesktop.systemd1.manage-units") {
+        var units = ["klipper.service", "moonraker.service", "crowsnest.service",
+                     "moonraker-obico.service", "helixscreen.service", "nginx.service"];
+        return units.indexOf(action.lookup("unit")) >= 0 ? polkit.Result.YES
+                                                         : polkit.Result.NOT_HANDLED;
+    }
+    if (action.id.indexOf("org.freedesktop.login1.power-off") === 0 ||
+        action.id.indexOf("org.freedesktop.login1.reboot") === 0 ||
+        action.id.indexOf("org.freedesktop.login1.halt") === 0 ||
+        action.id.indexOf("org.freedesktop.NetworkManager.") === 0 ||
+        action.id === "org.freedesktop.timedate1.set-timezone") {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

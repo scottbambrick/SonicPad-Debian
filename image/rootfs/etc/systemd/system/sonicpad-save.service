@@ -1,0 +1,6 @@
+[Unit]
+Description=Save changed system settings
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonicpad/save

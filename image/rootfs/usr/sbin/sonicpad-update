@@ -1,0 +1,111 @@
+#!/bin/sh
+# Installs a new system in the spare slot. See docs/updating.md.
+set -eu
+. /usr/lib/sonicpad/common.sh
+
+usage() {
+    cat <<EOF
+Usage:
+  sonicpad-update FILE|URL   install an update (a sonicpad-debian-update-*.tar)
+  sonicpad-update --status   show both slots
+  sonicpad-update --switch   go to the system in the other slot
+Add --force to update even if the printer state cannot be read.
+EOF
+}
+die() { echo "Error: $*" >&2; exit 1; }
+
+force=0 job=
+for a in "$@"; do
+    case $a in
+        --force) force=1 ;;
+        --status|--switch) job=$a ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; exit 2 ;;
+        *) job=install; source=$a ;;
+    esac
+done
+[ -n "$job" ] || { usage >&2; exit 2; }
+[ "$(id -u)" = 0 ] || die "run this with sudo"
+
+here=$(current_slot)
+spare=$(other_slot)
+[ -n "$here" ] || die "cannot tell which slot is running"
+
+slot_has_system() { [ "$(blkid -p -o value -s TYPE "$(partition "rootfs$1")")" = squashfs ]; }
+
+if [ "$job" = --status ]; then
+    echo "Running:    slot $here, $(sed -n 's/^VERSION=//p' /etc/sonicpad-release)"
+    echo "Next start: slot $(next_slot)"
+    slot_has_system "$spare" && echo "Slot $spare:     has a system" || echo "Slot $spare:     empty"
+    [ ! -s "$TRIAL" ] || echo "An update is being tried in slot $(cat "$TRIAL")"
+    [ ! -e "$STATE/last-update-failed" ] || echo "Last update failed: $(cat "$STATE/last-update-failed")"
+    exit 0
+fi
+
+# Never during a print. Without an answer we do not know, so we stop as well.
+state=$(curl -fsS -m 5 'http://127.0.0.1:7125/printer/objects/query?print_stats=state' 2>/dev/null |
+    sed -n 's/.*"state": *"\([a-z]*\)".*/\1/p') || true
+if [ -z "$state" ]; then
+    klippy=$(curl -fsS -m 5 http://127.0.0.1:7125/server/info 2>/dev/null |
+        sed -n 's/.*"klippy_state": *"\([a-z]*\)".*/\1/p') || true
+    case ${klippy:-} in
+        shutdown|error|disconnected) state=off ;;
+    esac
+fi
+case $state in
+    printing|paused) die "the printer is busy ($state)" ;;
+    '') [ $force = 1 ] || die "cannot read the printer state; use --force if you are sure it is idle" ;;
+esac
+[ ! -s "$TRIAL" ] || die "an update is still being tried; wait until it is confirmed"
+
+start_trial() {
+    if [ "$(nmcli -g STATE general)" = connected ]; then
+        touch "$STATE/trial-needs-network"
+    else
+        rm -f "$STATE/trial-needs-network"
+    fi
+    echo "$spare" | write_atomic "$TRIAL"
+    set_next_slot "$spare" || { rm -f "$TRIAL"; set_next_slot "$here"; die "cannot change the slot"; }
+    echo "Restarting into slot $spare. If it does not work, the pad returns to slot $here."
+    systemctl reboot
+}
+
+if [ "$job" = --switch ]; then
+    slot_has_system "$spare" || die "slot $spare is empty"
+    start_trial
+    exit 0
+fi
+
+work=$DATA/update
+clean() { rm -f "$work/update.tar" "$work/manifest" "$work/boot.img" "$work/rootfs.squashfs"; }
+mkdir -p "$work"
+clean
+trap clean EXIT
+case $source in
+    http://*|https://*)
+        echo "Downloading"
+        curl -fL --retry 3 -o "$work/update.tar" "$source"
+        file=$work/update.tar ;;
+    *)  file=$source ;;
+esac
+tar -xf "$file" -C "$work" manifest boot.img rootfs.squashfs || die "this is not an update file"
+[ "$file" != "$work/update.tar" ] || rm -f "$file"
+grep -qx 'DEVICE=creality-sonic-pad' "$work/manifest" || die "this update is for another device"
+echo "Checking $(sed -n 's/^VERSION=//p' "$work/manifest")"
+
+install_part() {    # install_part FILE PARTITION
+    dev=$(partition "$2") || die "no partition $2"
+    size=$(stat -c %s "$work/$1")
+    room=$(($(cat "/sys/class/block/${dev#/dev/}/size") * 512))
+    want=$(sed -n "s/^SHA256 $1 //p" "$work/manifest")
+    [ "$(sha256sum < "$work/$1" | cut -d' ' -f1)" = "$want" ] || die "$1 is damaged"
+    [ "$size" -le "$room" ] || die "$1 is too big"
+    echo "Writing $1 to slot $spare"
+    dd if="$work/$1" of="$dev" bs=1M conv=fsync status=none
+    echo 1 > /proc/sys/vm/drop_caches       # read back from the storage itself
+    [ "$(head -c "$size" "$dev" | sha256sum | cut -d' ' -f1)" = "$want" ] || die "$1 was not written correctly"
+}
+install_part rootfs.squashfs "rootfs$spare"
+install_part boot.img "boot$spare"
+clean
+start_trial

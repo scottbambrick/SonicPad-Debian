@@ -1,0 +1,88 @@
+#!/bin/sh
+# Runs once per start, just before systemd: puts the saved settings back and
+# connects the folders that must survive a restart.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+. /usr/lib/sonicpad/common.sh
+
+bind() {    # bind SOURCE TARGET OWNER MODE
+    mkdir -p "$1" "$2"
+    chown "$3" "$1"
+    chmod "$4" "$1"
+    mount --bind "$1" "$2" || log "cannot connect $2"
+}
+
+mkdir -p "$STATE/files" "$DATA"
+chmod 700 "$STATE"
+
+# 1. Clock. The pad has no battery, so start from the last known time instead
+#    of 1970. The real time follows once there is a network.
+mkdir -p "$STATE/timesync"
+last=$(stat -c %Y "$STATE/timesync/clock" 2>/dev/null || echo 0)
+built=$(stat -c %Y /etc/sonicpad-release)
+[ "$last" -gt "$built" ] || last=$built
+[ "$(date +%s)" -ge "$last" ] || date -s "@$last" > /dev/null
+
+# 2. Saved settings
+for f in $KEEP; do
+    if [ -e "$STATE/files/$f" ] || [ -L "$STATE/files/$f" ]; then
+        mkdir -p "/$(dirname "$f")"
+        cp -a "$STATE/files/$f" "/$f" || log "cannot restore $f"
+    fi
+done
+[ -d "/home/$OWNER/.ssh" ] && chown -R "$OWNER:$OWNER" "/home/$OWNER/.ssh"
+if [ -s "$STATE/password" ]; then
+    usermod -p "$(cat "$STATE/password")" "$OWNER" || log "cannot restore the password"
+fi
+hostname -F /etc/hostname
+
+# 3. First start: give this pad its own identity
+[ -s /etc/machine-id ] || systemd-machine-id-setup > /dev/null 2>&1
+ls /etc/ssh/ssh_host_*_key > /dev/null 2>&1 || ssh-keygen -A > /dev/null
+if ! [ -s "$STATE/files/etc/wifi/xr_wifi.conf" ]; then
+    # Without this every pad would use the same Wi-Fi hardware address.
+    # x2:... marks an address that was not issued by a manufacturer.
+    mkdir -p /etc/wifi
+    od -An -tx1 -N5 /dev/urandom | tr a-f A-F |
+        sed 's/^ */02:/; s/ *$//; s/ /:/g' > /etc/wifi/xr_wifi.conf
+fi
+/usr/lib/sonicpad/save
+
+# 4. Folders that live on the storage
+bind "$STATE/timesync" /var/lib/systemd/timesync systemd-timesync:systemd-timesync 755
+bind "$STATE/wifi" /etc/NetworkManager/system-connections root:root 700
+bind "$STATE/networkmanager" /var/lib/NetworkManager root:root 700
+bind "$PRINTER_DATA" "/home/$OWNER/printer_data" "$OWNER:$OWNER" 755
+bind "$DATA/screen-cache" "/home/$OWNER/.cache/helix" "$OWNER:$OWNER" 755
+chown "$OWNER:$OWNER" "/home/$OWNER/.cache"
+install -d -o "$OWNER" -g "$OWNER" "$DATA/tmp"
+find "$DATA/tmp" -mindepth 1 -delete     # unfinished uploads
+for d in backup certs comms config database gcodes logs systemd timelapse timelapse-frames; do
+    [ -d "$PRINTER_DATA/$d" ] || install -d -o "$OWNER" -g "$OWNER" "$PRINTER_DATA/$d"
+done
+
+# 5. Example settings, only where there is no file yet
+for f in /usr/share/sonicpad/config/*; do
+    t="$PRINTER_DATA/config/$(basename "$f")"
+    [ -e "$t" ] || install -o "$OWNER" -g "$OWNER" -m 644 "$f" "$t"
+done
+
+# 6. Tell fw_setenv where the boot loader keeps its settings
+if a=$(partition env) && b=$(partition env-redund); then
+    printf '%s 0x0 0x20000\n%s 0x0 0x20000\n' "$a" "$b" > /etc/fw_env.config
+fi
+
+# 7. An update on trial: point the boot loader back at the old system straight
+#    away. If this start fails, the next one uses the old system again.
+#    sonicpad-confirm makes the update permanent once everything works.
+if [ -s "$TRIAL" ]; then
+    mkdir -p /run/lock
+    if [ "$(cat "$TRIAL")" = "$(current_slot)" ]; then
+        log "trying the update in slot $(current_slot)"
+        set_next_slot "$(other_slot)" || log "cannot set the way back"
+    else
+        log "the update did not start properly, back on slot $(current_slot)"
+        rm -f "$TRIAL"
+        date > "$STATE/last-update-failed"
+    fi
+fi
+sync

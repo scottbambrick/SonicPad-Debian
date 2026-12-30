@@ -1,0 +1,27 @@
+[Unit]
+Description=HelixScreen touchscreen interface
+Documentation=https://github.com/prestonbrown/helixscreen
+After=systemd-modules-load.service moonraker.service
+
+[Service]
+User=sonic
+SupplementaryGroups=video input render tty audio
+WorkingDirectory=/home/sonic/helixscreen
+# Settings sit with the other printer settings, so they survive an update.
+Environment=HELIX_CONFIG_DIR=/home/sonic/printer_data/config/helixscreen
+Environment=HELIX_CACHE_DIR=/home/sonic/.cache/helix
+Environment=HELIX_SERVICE_RESTARTS=1
+# The system is read-only; a new HelixScreen comes with a new image.
+Environment=HELIX_DISABLE_AUTO_UPDATES=1
+Environment=HELIX_LOG_DEST=journal
+EnvironmentFile=-/home/sonic/printer_data/config/helixscreen/sonicpad.env
+ExecStartPre=/bin/mkdir -p /home/sonic/printer_data/config/helixscreen
+ExecStart=/home/sonic/helixscreen/bin/helix-launcher.sh
+RuntimeDirectory=helixscreen
+StateDirectory=helixscreen
+AmbientCapabilities=CAP_SYS_TTY_CONFIG
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

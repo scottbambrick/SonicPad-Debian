@@ -1,0 +1,11 @@
+[Unit]
+Description=Check a new system version and make it permanent
+After=multi-user.target
+ConditionPathExists=/persist/sonicpad-debian/trial
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/sonicpad/confirm
+
+[Install]
+WantedBy=multi-user.target

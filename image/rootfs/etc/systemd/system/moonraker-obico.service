@@ -1,0 +1,18 @@
+[Unit]
+Description=Obico print failure detection
+Documentation=https://www.obico.io/docs/
+After=network.target moonraker.service
+# Does nothing until Obico has been set up, see docs/configuration.md
+ConditionPathExists=/home/sonic/printer_data/config/moonraker-obico.cfg
+
+[Service]
+User=sonic
+SupplementaryGroups=video
+WorkingDirectory=/home/sonic/moonraker-obico
+Environment=PYTHONPATH=/usr/lib/sonicpad/python
+ExecStart=/home/sonic/moonraker-obico-env/bin/python -m moonraker_obico.app -c /home/sonic/printer_data/config/moonraker-obico.cfg
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

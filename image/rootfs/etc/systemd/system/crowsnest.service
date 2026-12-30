@@ -1,0 +1,18 @@
+[Unit]
+Description=Crowsnest camera stream
+Documentation=https://docs.mainsail.xyz/crowsnest/
+After=network.target
+StartLimitBurst=3
+StartLimitIntervalSec=180
+
+[Service]
+User=sonic
+SupplementaryGroups=video
+WorkingDirectory=/home/sonic/crowsnest
+Environment=PYTHONPATH=/usr/lib/sonicpad/python
+ExecStart=/usr/bin/python3 -m crowsnest -c /home/sonic/printer_data/config/crowsnest.conf -l /home/sonic/printer_data/logs/crowsnest.log -s 5
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

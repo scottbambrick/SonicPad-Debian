@@ -1,0 +1,128 @@
+name: Build and test
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["image/**", "tests/**", "src/**", ".github/workflows/image.yml"]
+  pull_request:
+    paths: ["image/**", "tests/**", "src/**", ".github/workflows/image.yml"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Version to release, for example 2027.1 (leave empty to only build and test)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Check the scripts
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          shellcheck image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,common.sh} \
+            image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
+          python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
+      - id: version
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: echo "version=${RELEASE:-test-${GITHUB_SHA::7}}" >> "$GITHUB_OUTPUT"
+
+  system:
+    name: Build the system
+    needs: scripts
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mmdebstrap debian-archive-keyring squashfs-tools unzip rsync > /dev/null
+      - run: sudo image/build-rootfs.sh "${{ needs.scripts.outputs.version }}" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: system
+          path: out
+          retention-days: 3
+          compression-level: 0
+
+  image:
+    name: Pack the image
+    needs: [scripts, system]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: system, path: out }
+      - run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -q
+          sudo apt-get install -yq libc6:i386 libstdc++6:i386 zlib1g:i386 > /dev/null
+      - run: image/make-image.sh "${{ needs.scripts.outputs.version }}" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: |
+            out/*
+            !out/rootfs.squashfs
+          retention-days: 7
+          compression-level: 0
+
+  kernel:
+    name: Kernel for the emulated pad
+    needs: scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: kernel
+          key: kernel-${{ hashFiles('tests/build-kernel.sh', 'tests/kernel-extra.config') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq gcc-9-aarch64-linux-gnu binutils-aarch64-linux-gnu flex bison bc libssl-dev > /dev/null
+          tests/build-kernel.sh kernel
+      - uses: actions/upload-artifact@v4
+        with: { name: kernel, path: kernel, retention-days: 3 }
+
+  test:
+    name: "Test: ${{ matrix.test }}"
+    needs: [image, kernel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [start, update, powercut, replay]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: image, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: kernel, path: out }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-arm qemu-system-modules-opengl ipxe-qemu sshpass e2fsprogs > /dev/null
+          tar -xf out/sonicpad-debian-update-*.tar -C out rootfs.squashfs
+      - run: python3 -u tests/pad.py "${{ matrix.test }}" out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.test }}
+          path: |
+            out/console-*.txt
+            out/touchscreen.png
+          retention-days: 7
+          if-no-files-found: ignore

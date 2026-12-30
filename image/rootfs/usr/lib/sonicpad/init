@@ -1,0 +1,106 @@
+#!/bin/sh
+# First program to run after the kernel. It gets the storage ready, then hands
+# over to systemd.
+#
+#   system   read-only, straight from the current slot (rootfsA or rootfsB)
+#   changes  kept in memory, gone after a restart
+#   /persist settings (partition rootfs_data)
+#   /data    printer files (partition UDISK)
+#
+# It must always end by starting systemd. A problem with the storage is logged
+# and worked around, never a reason to stop.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+NEW=/mnt/new
+
+log() { echo "sonicpad: $*" > /dev/kmsg 2>/dev/null || echo "sonicpad: $*"; }
+
+# partition NAME -> /dev/node
+partition() {
+    for u in /sys/class/block/*/uevent; do
+        if grep -qx "PARTNAME=$1" "$u"; then
+            echo "/dev/$(sed -n 's/^DEVNAME=//p' "$u")"
+            return 0
+        fi
+    done
+    return 1
+}
+
+format() {    # format DEVICE LABEL
+    log "$2: creating a file system"
+    mkfs.ext4 -q -F -m 1 -O ^orphan_file,^metadata_csum_seed -L "$2" "$1" > /dev/kmsg 2>&1
+}
+
+is_ext4() { [ "$(blkid -p -o value -s TYPE "$1")" = ext4 ]; }
+
+# check_and_mount DEVICE MOUNTPOINT NAME
+check_and_mount() {
+    e2fsck -p "$1" > /mnt/fsck.log 2>&1
+    rc=$?
+    if [ $rc -ge 4 ]; then
+        log "$3: the quick check was not enough ($rc), repairing"
+        e2fsck -f -y "$1" > /mnt/fsck.log 2>&1
+        rc=$?
+    fi
+    log "$3: check result $rc: $(tail -n 1 /mnt/fsck.log)"
+    mount -t ext4 -o noatime,errors=remount-ro "$1" "$2"
+}
+
+# The two storage areas. Flashing over USB leaves a marker at the start of the
+# settings area. Only then may old, unreadable data be formatted; in every
+# other case the printer files are left alone so they can still be rescued.
+# The settings area is formatted last: it holds the marker, so a power cut
+# half-way simply starts this over.
+open_storage() {
+    settings=$(partition rootfs_data)
+    files=$(partition UDISK)
+    fresh=no
+    [ -n "$settings" ] && [ "$(head -c 20 "$settings")" = SONICPAD-FRESH-FLASH ] && fresh=yes
+
+    if [ -n "$files" ] && ! is_ext4 "$files"; then
+        if [ $fresh = yes ] || [ "$(head -c 1048576 "$files" | tr -d '\000\377' | wc -c)" = 0 ]; then
+            format "$files" files
+        else
+            log "files: damaged, trying to repair"
+            e2fsck -y -b 32768 "$files" > /mnt/fsck.log 2>&1
+        fi
+    fi
+    if [ -z "$files" ] || ! check_and_mount "$files" $NEW/data files; then
+        log "files: NOT AVAILABLE, printer files are kept in memory only"
+        mount -t tmpfs -o mode=0755,size=25% tmpfs $NEW/data
+    fi
+
+    if [ -n "$settings" ] && ! is_ext4 "$settings"; then
+        [ $fresh = yes ] || e2fsck -y -b 32768 "$settings" > /mnt/fsck.log 2>&1
+        is_ext4 "$settings" || format "$settings" settings
+    fi
+    if [ -z "$settings" ] || ! check_and_mount "$settings" $NEW/persist settings; then
+        log "settings: NOT AVAILABLE, settings are kept in memory only"
+        mount -t tmpfs -o mode=0755,size=16m tmpfs $NEW/persist
+    fi
+}
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+[ -c /dev/kmsg ] || mount -t devtmpfs devtmpfs /dev
+echo 10 > /proc/sys/kernel/panic        # restart 10 s after a kernel crash
+
+mount -t tmpfs -o mode=0755,size=40% tmpfs /mnt
+mkdir -p /mnt/upper /mnt/work $NEW
+if ! mount -t overlay -o lowerdir=/,upperdir=/mnt/upper,workdir=/mnt/work overlay $NEW; then
+    log "no overlay, starting read-only"
+    exec /lib/systemd/systemd
+fi
+
+# Wait for the storage to show up (it normally is there already).
+n=0
+while ! partition UDISK > /dev/null && [ $n -lt 50 ]; do n=$((n + 1)); sleep 0.1; done
+
+open_storage
+
+mount --move /proc $NEW/proc
+mount --move /sys $NEW/sys
+mount --move /dev $NEW/dev
+cd $NEW || log "cannot enter the new root"
+pivot_root . rom
+exec chroot . /bin/sh -c '/usr/lib/sonicpad/prepare; exec /lib/systemd/systemd' \
+    < /dev/console > /dev/console 2>&1

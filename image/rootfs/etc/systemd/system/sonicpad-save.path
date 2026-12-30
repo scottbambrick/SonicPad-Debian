@@ -1,0 +1,13 @@
+[Unit]
+Description=Watch for changed system settings
+
+[Path]
+PathChanged=/etc
+PathChanged=/etc/ssh
+PathChanged=/etc/wifi/xr_wifi.conf
+PathChanged=/home/sonic/.ssh
+PathChanged=/home/sonic/.ssh/authorized_keys
+MakeDirectory=no
+
+[Install]
+WantedBy=multi-user.target

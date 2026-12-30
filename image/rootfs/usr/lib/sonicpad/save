@@ -1,0 +1,33 @@
+#!/bin/sh
+# Saves the settings listed in common.sh so they survive a restart.
+# Runs by itself whenever one of them changes.
+. /usr/lib/sonicpad/common.sh
+umask 077
+for f in $KEEP; do
+    t="$STATE/files/$f"
+    if [ -L "/$f" ]; then
+        if [ "$(readlink "/$f")" != "$(readlink "$t" 2>/dev/null)" ]; then
+            mkdir -p "$(dirname "$t")"
+            ln -sfn "$(readlink "/$f")" "$t.new" && mv -fT "$t.new" "$t"
+        fi
+    elif [ -s "/$f" ]; then
+        if ! cmp -s "/$f" "$t"; then
+            mkdir -p "$(dirname "$t")"
+            write_atomic "$t" < "/$f"
+            chown --reference="/$f" "$t"
+            chmod --reference="/$f" "$t"
+        fi
+    elif [ -e "$t" ] && [ "$f" = "home/$OWNER/.ssh/authorized_keys" ]; then
+        rm -f "$t"              # removing a login key must stick
+    fi
+done
+hash=$(getent shadow "$OWNER" | cut -d: -f2)
+if [ -n "$hash" ] && [ "$hash" != "$(cat "$STATE/password" 2>/dev/null)" ]; then
+    printf '%s\n' "$hash" | write_atomic "$STATE/password"
+fi
+# Lets the login message warn while the password is still the public one
+if [ "$hash" = "$(cat /usr/share/sonicpad/default-password)" ]; then
+    touch /etc/sonicpad-default-password
+else
+    rm -f /etc/sonicpad-default-password
+fi

@@ -1,0 +1,15 @@
+[Unit]
+Description=Sonic Pad hardware: camera port, storage light
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=basic.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Reading this file switches the CAM port to "host", so it accepts a camera.
+ExecStart=-/bin/sh -c 'cat /sys/devices/platform/soc/usbc0/usb_host > /dev/null'
+ExecStart=-/bin/sh -c 'echo mmc0 > /sys/class/leds/sys-led/trigger'
+
+[Install]
+WantedBy=sysinit.target

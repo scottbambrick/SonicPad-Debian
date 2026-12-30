@@ -1,0 +1,30 @@
+#!/bin/sh
+# After an update: check that everything runs, then make it permanent.
+# If it does not work within 10 minutes, restart into the old system.
+. /usr/lib/sonicpad/common.sh
+[ -s "$TRIAL" ] || exit 0
+
+healthy() {
+    curl -fsS -m 5 http://127.0.0.1:7125/server/info > /dev/null 2>&1 &&
+    curl -fsS -m 5 http://127.0.0.1/ 2>/dev/null | grep -qi fluidd &&
+    systemctl -q is-active ssh helixscreen klipper &&
+    { [ ! -e "$STATE/trial-needs-network" ] || [ "$(nmcli -g STATE general)" = connected ]; }
+}
+
+good=0 n=0
+while [ $n -lt 60 ]; do
+    if healthy; then good=$((good + 1)); else good=0; fi
+    if [ $good -ge 6 ]; then            # a full minute without a problem
+        if set_next_slot "$(current_slot)"; then
+            rm -f "$TRIAL" "$STATE/trial-needs-network" "$STATE/last-update-failed"
+            sync
+            log "update confirmed, slot $(current_slot) is now the normal one"
+            exit 0
+        fi
+        log "cannot save the choice of slot"
+    fi
+    n=$((n + 1))
+    sleep 10
+done
+log "the update does not work properly, going back to slot $(other_slot)"
+systemctl reboot
