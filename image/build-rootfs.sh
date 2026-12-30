@@ -29,7 +29,7 @@ unmount() {
 trap unmount EXIT
 
 # Packages are only accepted with Debian's own signature
-keys=[signed-by=/usr/share/keyrings/debian-archive-keyring.gpg]
+keys='[signed-by=/usr/share/keyrings/debian-archive-keyring.gpg]'
 mirrors=(
     "deb $keys http://deb.debian.org/debian $DEBIAN main"
     "deb $keys http://deb.debian.org/debian $DEBIAN-updates main"

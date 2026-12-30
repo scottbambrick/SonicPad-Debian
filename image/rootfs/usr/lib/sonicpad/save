@@ -25,9 +25,10 @@ hash=$(getent shadow "$OWNER" | cut -d: -f2)
 if [ -n "$hash" ] && [ "$hash" != "$(cat "$STATE/password" 2>/dev/null)" ]; then
     printf '%s\n' "$hash" | write_atomic "$STATE/password"
 fi
-# Lets the login message warn while the password is still the public one
+# Lets the login message warn while the password is still the public one.
+# Only touch the file when needed: a change in /etc starts this script again.
 if [ "$hash" = "$(cat /usr/share/sonicpad/default-password)" ]; then
-    touch /etc/sonicpad-default-password
+    [ -e /etc/sonicpad-default-password ] || touch /etc/sonicpad-default-password
 else
     rm -f /etc/sonicpad-default-password
 fi

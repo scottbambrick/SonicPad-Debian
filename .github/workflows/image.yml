@@ -15,10 +15,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: image-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   scripts:
     name: Check the scripts
@@ -79,7 +75,6 @@ jobs:
 
   kernel:
     name: Kernel for the emulated pad
-    needs: scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
