@@ -28,6 +28,8 @@ The pad keeps printing if the touchscreen program stops. Use the web page meanwh
 
 | Message | What to do |
 |---|---|
+| `mcu 'rpi': Unable to connect` | The accelerometer's helper is not running. Type `sudo systemctl restart klipper_mcu`, then restart Klipper |
+| `Invalid adxl345 id` | The accelerometer is not plugged in properly |
 | `mcu 'mcu': Unable to connect` | The printer is off, unplugged, or `serial:` in `printer.cfg` is wrong |
 | `MCU Protocol error` or `Command format mismatch` | The printer's board has a different Klipper version. See [The printer's board](printer-board.md) |
 | `Option '...' is not valid in section '...'` | That line comes from Creality's version. Remove it, or look up its replacement in [Klipper's list of changes](https://www.klipper3d.org/Config_Changes.html) |

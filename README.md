@@ -17,6 +17,7 @@ A replacement system for the **Creality Sonic Pad**. It runs standard Klipper on
 | Web page | [Fluidd](https://docs.fluidd.xyz/), at the pad's own address |
 | Camera | [Crowsnest](https://docs.mainsail.xyz/crowsnest/) with µStreamer |
 | Timelapse videos | [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) |
+| Vibration measurement (input shaping) | Klipper with the accelerometer that Creality sells for the pad. [How to measure](docs/configuration.md#input-shaping-print-faster-without-ripples) |
 | Print failure detection | [Obico](https://www.obico.io/), off until you set it up |
 
 The exact versions are in [`image/versions.env`](image/versions.env). The whole system takes about 300 MB of storage. With everything running it uses about 200 MB of the 2 GB of memory.
@@ -67,7 +68,6 @@ For the curious and for contributors:
 - Do not make the pad reachable from the internet. Anyone who can open the web page can control the printer.
 - A file that is being saved at the moment the power goes can still be lost. A print stops when the power goes and cannot be continued.
 - WPA3-only Wi-Fi networks do not work. Use WPA2, or WPA2/WPA3 mixed.
-- The accelerometer that Creality sells for the pad is not set up in this image.
 
 ## Credits and licence
 

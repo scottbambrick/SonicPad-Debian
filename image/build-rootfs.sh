@@ -82,6 +82,7 @@ fetch() {   # fetch REPO COMMIT FOLDER: exactly that commit, nothing else
     [ "$(run "$builder" git -C "/$H/$3" rev-parse HEAD)" = "$2" ]
 }
 fetch "$KLIPPER_REPO" "$KLIPPER_COMMIT" klipper
+run "$builder" git -C "/$H/klipper" tag "$KLIPPER_VERSION"    # so every part reports the same version
 fetch "$MOONRAKER_REPO" "$MOONRAKER_COMMIT" moonraker
 fetch "$CROWSNEST_REPO" "$CROWSNEST_COMMIT" crowsnest
 fetch "$USTREAMER_REPO" "$USTREAMER_COMMIT" ustreamer
@@ -127,6 +128,15 @@ run "$builder" /bin/sh -ec "
 mkdir -p "$builder/tmp/brightness" "$out/printer-firmware"
 cp "$here"/../src/scripts/resources/brightness/* "$builder/tmp/brightness/"
 run "$builder" gcc -O2 -s -o /tmp/brightness/brightness /tmp/brightness/brightness.c
+# Klipper's helper for the accelerometer, from the same source as Klipper itself
+run "$builder" /bin/sh -ec "
+    mkdir /tmp/helper
+    echo CONFIG_MACH_LINUX=y > /tmp/helper/config
+    make='make -C /$H/klipper KCONFIG_CONFIG=/tmp/helper/config OUT=/tmp/helper/'
+    \$make olddefconfig > /dev/null
+    \$make -j4 > /tmp/helper/log 2>&1 || { tail -n 30 /tmp/helper/log; exit 1; }
+    grep -qx CONFIG_MACH_LINUX=y /tmp/helper/config
+"
 for cfg in "$here"/printer-firmware/*.config; do
     name=$(basename "$cfg" .config)
     # Every printer gets its own output folder
@@ -146,7 +156,8 @@ run "$target" groupadd -f moonraker-admin
 run "$target" useradd -m -u 1000 -s /bin/bash \
     -G sudo,dialout,tty,video,render,input,audio,netdev,plugdev,systemd-journal,moonraker-admin sonic
 echo 'sonic:pad' | run "$target" chpasswd
-echo "$KLIPPER_VERSION" > "$builder/$H/klipper/klippy/.version"
+run "$builder" git -C "/$H/klipper" describe --always --tags --long > "$builder/$H/klipper/klippy/.version"
+grep -q "^$KLIPPER_VERSION-0-g" "$builder/$H/klipper/klippy/.version"
 echo "__version__ = \"$MOONRAKER_VERSION\"" > "$builder/$H/moonraker/moonraker/__version__.py"
 cp "$builder/$H/timelapse/component/timelapse.py" "$builder/$H/moonraker/moonraker/components/"
 # Obico only knows Raspberry Pi and Makerbase boards. The 64-bit Debian 12
@@ -166,6 +177,7 @@ for e in "${envs[@]}"; do
 done
 install -m 755 -s "$builder/$H/ustreamer/ustreamer" "$target/usr/bin/ustreamer"
 install -m 755 "$builder/tmp/brightness/brightness" "$target/usr/bin/brightness"
+install -m 755 -s "$builder/tmp/helper/klipper.elf" "$target/usr/bin/klipper_mcu"
 helix=$(dirname "$(find "$work/helixscreen" -maxdepth 3 -type d -name bin | head -n 1)")
 cp -a "$helix" "$target/$H/helixscreen"
 chmod 755 "$target/$H/helixscreen/bin"/*
@@ -189,7 +201,7 @@ ln -sf /usr/lib/sonicpad/init "$target/usr/sbin/init"
 ln -sf ../sites-available/fluidd "$target/etc/nginx/sites-enabled/default"
 run "$target" getent shadow sonic | cut -d: -f2 > "$target/usr/share/sonicpad/default-password"
 chmod 600 "$target/usr/share/sonicpad/default-password"
-run "$target" systemctl enable klipper moonraker crowsnest moonraker-obico helixscreen nginx \
+run "$target" systemctl enable klipper klipper_mcu moonraker crowsnest moonraker-obico helixscreen nginx \
     ssh NetworkManager systemd-timesyncd avahi-daemon \
     haveged sonicpad-keys sonicpad-hardware sonicpad-save.path sonicpad-confirm
 # Nothing to do on a read-only system, or not possible with this kernel
@@ -204,7 +216,7 @@ while read -r f; do
     file -b "$f" | grep -q 'ELF.*aarch64' || continue
     lost=$(run "$target" ldd "/${f#"$target"/}" 2>/dev/null | grep 'not found' || true)
     [ -z "$lost" ] || { echo "${f#"$target"}: $lost"; missing=1; }
-done < <(find "$target/$H/helixscreen/bin" "$target/usr/bin/ustreamer" "$target/usr/bin/brightness" -type f)
+done < <(find "$target/$H/helixscreen/bin" "$target/usr/bin/ustreamer" "$target/usr/bin/brightness" "$target/usr/bin/klipper_mcu" -type f)
 [ $missing = 0 ] || { echo "Libraries are missing" >&2; exit 1; }
 run "$target" /$H/klippy-env/bin/python -c 'import greenlet, cffi, jinja2, serial, can, numpy'
 run "$target" /$H/moonraker-env/bin/python -c 'import tornado, PIL, streaming_form_data, libnacl.sign, dbus_fast'

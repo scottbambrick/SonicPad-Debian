@@ -242,13 +242,59 @@ def fsck(file, *options):
     return subprocess.run(["e2fsck", *options, str(file)], capture_output=True, text=True)
 
 
-SERVICES = "klipper moonraker crowsnest helixscreen nginx ssh NetworkManager systemd-timesyncd avahi-daemon"
+SERVICES = "klipper klipper_mcu moonraker crowsnest helixscreen nginx ssh NetworkManager systemd-timesyncd avahi-daemon"
 
 
 def check_services(pad):
     for name in SERVICES.split():
         pad.until(name, lambda n=name: pad.ssh(f"systemctl is-active {n}", check=False) == "active", 120)
     say(f"ok: running: {SERVICES}")
+
+
+# Klipper's own calculation, on made-up vibrations of a printer that shakes at 50 Hz
+SHAPER = """cd ~/klipper/klippy && ~/klippy-env/bin/python - <<'END'
+import sys
+import numpy as np
+sys.path.insert(0, ".")
+from extras import shaper_calibrate
+t = np.arange(0, 15, 1 / 3200)
+noise = np.random.default_rng(1).normal(0, 200, (3, len(t)))
+shake = 5000 * np.sin(2 * np.pi * 50 * t) * (1 + np.sin(2 * np.pi * 0.7 * t))
+helper = shaper_calibrate.ShaperCalibrate(None)
+data = helper.process_accelerometer_data("x", np.stack([t, noise[0] + shake, noise[1], noise[2]], 1))
+data.normalize_to_frequencies()
+best, _ = helper.find_best_shaper(data, logger=print)
+print(best.name, round(best.freq, 1))
+END"""
+
+
+def check_accelerometer(pad):
+    """Everything except the sensor itself, which the emulated pad does not have."""
+    folder = "~/printer_data/config"
+
+    def klipper(settings):
+        pad.ssh(f"printf '%s\\n' '{settings}' > {folder}/printer.cfg")
+        pad.sudo("systemctl restart klipper")
+
+    def state():
+        info = pad.api("/printer/info")
+        return info["state"], info["state_message"]
+    pad.ssh(f"cp {folder}/printer.cfg /tmp/printer.cfg")
+    # A second helper plays the part of the printer's board.
+    pad.sudo("systemd-run -q --unit=test-printer /usr/bin/klipper_mcu -I /tmp/test_printer")
+    printer = ("[include fluidd.cfg]\n[mcu]\nserial: /tmp/test_printer\n"
+               "[printer]\nkinematics: none\nmax_velocity: 300\nmax_accel: 1000\n")
+    klipper(printer + "[mcu rpi]\nserial: /tmp/klipper_host_mcu")
+    pad.until("Klipper to be ready with the accelerometer's helper", lambda: state()[0] == "ready", 180)
+    say("ok: Klipper works together with the accelerometer's helper")
+    klipper(printer + "[include accelerometer.cfg]")
+    pad.until("Klipper to look for the sensor", lambda: "Unable to open spi device" in state()[1], 180)
+    say("ok: the accelerometer settings are right, only the sensor itself is missing here")
+    pad.ssh(f"cp /tmp/printer.cfg {folder}/printer.cfg")
+    pad.sudo("systemctl stop test-printer; systemctl restart klipper_mcu klipper")
+    result = pad.ssh(SHAPER)
+    say("Input shaper calculation:\n" + result)
+    need(40 < float(result.split()[-1]) < 60, "Klipper calculates the right input shaper")
 
 
 def test_start(pad):
@@ -279,6 +325,8 @@ def test_start(pad):
          "Klipper reads its settings")
     say(pad.ssh("free -m; df -h / /data /persist; systemd-analyze | head -n 1"))
     say("Using most memory:\n" + pad.ssh("ps -eo rss,args --sort=-rss | head -n 12 | cut -c1-110"))
+
+    check_accelerometer(pad)
 
     # Uploading through the web page, as a slicer does
     subprocess.run(["curl", "-fsS", "-F", "file=@-;filename=test.gcode", "-o", "/dev/null",

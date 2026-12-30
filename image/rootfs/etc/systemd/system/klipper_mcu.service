@@ -1,0 +1,14 @@
+[Unit]
+Description=Klipper helper on the pad itself, reads the accelerometer
+Documentation=https://www.klipper3d.org/RPi_microcontroller.html
+Before=klipper.service
+
+[Service]
+# As root, because it needs exact timing (-r) and the sensor's connection,
+# /dev/spidev2.0. Klipper finds it at this fixed address.
+ExecStart=/usr/bin/klipper_mcu -r -I /tmp/klipper_host_mcu
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

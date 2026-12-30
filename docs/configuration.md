@@ -53,6 +53,39 @@ Settings from Creality's firmware mostly work, but not all. These are the usual 
 
 Then read [The printer's board](printer-board.md).
 
+## Input shaping: print faster without ripples
+
+A moving printer shakes a little, and at higher speeds you see that as ripples in the print. Klipper can cancel most of it once it knows how your printer shakes. The accelerometer that Creality sells for the pad measures that. Everything it needs is already on the pad.
+
+**Prepare**
+
+1. Turn the pad off and plug the sensor into its own port on the pad. Turn the pad on.
+2. In `printer.cfg`, add this line below `[include fluidd.cfg]`:
+
+   ```
+   [include accelerometer.cfg]
+   ```
+
+   If your file already has the sections `[mcu rpi]`, `[adxl345]` and `[resonance_tester]` from Creality's firmware, use those instead. They work as they are.
+3. In `accelerometer.cfg`, set `probe_points` to the middle of your bed. Save and restart Klipper.
+4. In Fluidd's console, type `ACCELEROMETER_QUERY`. You should see three numbers. If you see `Invalid adxl345 id`, the sensor is not connected properly.
+
+**Measure**
+
+1. Fix the sensor firmly to the **print head**. It must not wobble.
+2. Home the printer (`G28`).
+3. Start the measurement for the X axis. Use the input shaper page on the touchscreen, which also shows a graph, or type `SHAPER_CALIBRATE AXIS=X` in Fluidd's console. The printer hums and shakes for a few minutes. That is normal. Stay with it, and press the emergency stop if something hits or comes loose.
+4. On a printer with a bed that moves back and forth, fix the sensor to the **bed**. On other printers, leave it on the print head. Then do the same for the Y axis: `SHAPER_CALIBRATE AXIS=Y`.
+5. Type `SAVE_CONFIG`. Klipper writes the result at the bottom of `printer.cfg` and restarts.
+
+**Afterwards**
+
+Remove the line `[include accelerometer.cfg]` again. The results stay. Without that line, a print can never stop because of the sensor.
+
+Klipper also reports a `max_accel` for each axis. Going above it makes corners softer. [Klipper's guide](https://www.klipper3d.org/Measuring_Resonances.html) explains the results.
+
+Measure again after a change that affects how the printer moves, such as a new print head, tighter belts or a different place to stand.
+
 ## Camera
 
 Plug a USB camera into any port and restart the pad. The settings are in `crowsnest.conf`, next to `printer.cfg`. If you see no picture, lower the resolution to `640x480` first.
