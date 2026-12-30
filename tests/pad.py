@@ -439,7 +439,8 @@ def test_start(pad):
     pid = pad.ssh("systemctl show -p MainPID --value klipper")
     subprocess.run(["curl", "-fsS", "-X", "POST", "-o", "/dev/null",
                     f"http://127.0.0.1:{pad.web_port}/machine/services/restart?service=klipper"], check=True)
-    need(pad.ssh("systemctl show -p MainPID --value klipper") not in (pid, "0"), "Fluidd can restart Klipper")
+    pad.until("Klipper to restart", lambda: pad.ssh("systemctl show -p MainPID --value klipper") not in (pid, "0"), 60)
+    say("ok: Fluidd can restart Klipper")
     need("Unable to open config" not in pad.ssh("tail -n 50 ~/printer_data/logs/klippy.log"),
          "Klipper reads its settings")
     say(pad.ssh("free -m; df -h / /data /persist; systemd-analyze | head -n 1"))
