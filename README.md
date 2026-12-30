@@ -13,13 +13,17 @@ A replacement system for the **Creality Sonic Pad**. It runs standard Klipper on
 | Part | Program |
 |---|---|
 | Printer control | [Klipper](https://www.klipper3d.org/) and [Moonraker](https://moonraker.readthedocs.io/) |
-| Touchscreen | [HelixScreen](https://github.com/prestonbrown/helixscreen) |
-| Web page | [Fluidd](https://docs.fluidd.xyz/), at the pad's own address |
+| Touchscreen | [HelixScreen](https://github.com/prestonbrown/helixscreen) or [KlipperScreen](https://klipperscreen.readthedocs.io/) |
+| Web page | [Fluidd](https://docs.fluidd.xyz/) or [Mainsail](https://docs.mainsail.xyz/), at the pad's own address |
 | Printing from a USB stick | HelixScreen, which copies the file to the pad first |
 | Camera | [Crowsnest](https://docs.mainsail.xyz/crowsnest/) with µStreamer |
 | Timelapse videos | [moonraker-timelapse](https://github.com/mainsail-crew/moonraker-timelapse) |
 | Vibration measurement (input shaping) | Klipper with the accelerometer that Creality sells for the pad. [How to measure](docs/configuration.md#input-shaping-print-faster-without-ripples) |
+| Phone app | [Mobileraker](https://mobileraker.com/) works as it is. Its notifications are off until you set them up |
+| Home Assistant | Works with the Moonraker integration. [How to connect](docs/home-assistant.md) |
 | Print failure detection | [Obico](https://www.obico.io/), off until you set it up |
+
+You [choose the web page and the touchscreen program](docs/configuration.md#choose-the-web-page-and-the-touchscreen) in a small settings file. The other ones stay off and use no memory.
 
 The exact versions are in [`image/versions.env`](image/versions.env). The whole system takes about 300 MB of storage. With everything running it uses about 200 MB of the 2 GB of memory.
 
@@ -32,6 +36,7 @@ This edition makes a different trade:
 - **The system is read-only.** Changes you make to it are gone after a restart. Your printer settings, print files, Wi-Fi networks and password are kept.
 - **There is room for two systems.** An update goes into the spare half. If it does not work, the pad returns to the old one.
 - **Updates come as one complete system.** You do not update Klipper or the web page separately, and there are no compilers on the pad.
+- **You can still add plugins** for Klipper and Moonraker. They live [in a folder of their own](docs/configuration.md#plugins).
 
 If you want to install extra programs on the pad itself, one of the other two projects suits you better.
 
@@ -52,10 +57,11 @@ Two things to know first:
 ## Guides
 
 1. [Install it on the pad](docs/install.md)
-2. [Set it up](docs/configuration.md): Wi-Fi, password, printer, camera, Obico
+2. [Set it up](docs/configuration.md): Wi-Fi, password, printer, camera, programs, plugins
 3. [The printer's board](docs/printer-board.md)
-4. [Update it, or go back](docs/updating.md)
-5. [When something goes wrong](docs/troubleshooting.md)
+4. [Connect Home Assistant](docs/home-assistant.md)
+5. [Update it, or go back](docs/updating.md)
+6. [When something goes wrong](docs/troubleshooting.md)
 
 For the curious and for contributors:
 
@@ -73,6 +79,6 @@ For the curious and for contributors:
 ## Credits and licence
 
 - [Jpe230](https://github.com/Jpe230) brought Debian to the Sonic Pad, and [Teichoui](https://github.com/Teichoui) maintains and improved it. The kernel, drivers and flashing tools here come from their work.
-- The people behind Klipper, Moonraker, Fluidd, HelixScreen, Crowsnest, moonraker-timelapse and Obico.
+- The people behind Klipper, Moonraker, Fluidd, Mainsail, HelixScreen, KlipperScreen, Crowsnest, moonraker-timelapse, Mobileraker and Obico.
 
 GPL-3.0, see [LICENSE](LICENSE). This project is not connected to Creality. You use it at your own risk.

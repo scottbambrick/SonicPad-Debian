@@ -305,8 +305,21 @@ def check_accelerometer(pad):
     klipper(printer + "[include accelerometer.cfg]")
     pad.until("Klipper to look for the sensor", lambda: "Unable to open spi device" in state()[1], 180)
     say("ok: the accelerometer settings are right, only the sensor itself is missing here")
-    pad.ssh(f"cp /tmp/printer.cfg {folder}/printer.cfg")
+    # The pad's temperature, from a made-up sensor because this machine has none
+    pad.ssh(f"echo 53000 > /tmp/heat; sed s,/sys/class/thermal/thermal_zone0/temp,/tmp/heat, "
+            f"{folder}/temperatures.cfg > {folder}/test.cfg")
+    # A plugin of the user, and one that tries to replace a part of Klipper
+    pad.ssh("cd ~/printer_data/plugins/klipper; echo 'raise Exception(1)' > bed_mesh.py; "
+            "printf 'def load_config(config):\\n    return config.getint(\"number\")\\n' > my_plugin.py")
+    klipper(printer.replace("fluidd.cfg", "mainsail.cfg") + "[include test.cfg]\n[my_plugin]\nnumber: 7")
+    pad.until("Klipper to be ready with a plugin", lambda: state()[0] == "ready", 180)
+    heat = pad.api("/printer/objects/query?temperature_sensor%20pad")["status"]["temperature_sensor pad"]
+    need(heat["temperature"] == 53, "a plugin works, and Klipper reports the pad's temperature")
+    need(pad.ssh("test -L ~/klipper/klippy/extras/bed_mesh.py || echo own") == "own",
+         "a plugin cannot replace a part of Klipper")
+    pad.ssh(f"rm {folder}/test.cfg ~/printer_data/plugins/klipper/*; cp /tmp/printer.cfg {folder}/printer.cfg")
     pad.sudo("systemctl stop test-printer; systemctl restart klipper_mcu klipper")
+    need(pad.ssh("test -e ~/klipper/klippy/extras/my_plugin.py || echo gone") == "gone", "a removed plugin is gone")
     result = pad.ssh(SHAPER)
     say("Input shaper calculation:\n" + result)
     need(40 < float(result.split()[-1]) < 70, "Klipper calculates the right input shaper")
@@ -343,6 +356,64 @@ def check_usb_stick(pad):
             f"findmnt {folder} || test -e /dev/sda || echo gone") == "gone", 60)
         say(f"ok: HelixScreen sees a {kind} stick, and it can be pulled out")
     need(pad.ssh("systemctl --failed --plain --no-legend | grep usb; true") == "", "nothing failed because of it")
+
+
+def check_choices(pad):
+    """Mainsail and KlipperScreen, chosen the way a user does it: by saving the file in the web page."""
+    def choose(text):
+        subprocess.run(["curl", "-fsS", "-F", "root=config", "-F", "file=@-;filename=sonicpad.conf",
+                        "-o", "/dev/null", f"http://127.0.0.1:{pad.web_port}/server/files/upload"],
+                       input=text.encode(), check=True)
+
+    def page():
+        with urllib.request.urlopen(f"http://127.0.0.1:{pad.web_port}/", timeout=10) as r:
+            return r.read().decode().lower()
+
+    def active(name):
+        return pad.ssh(f"systemctl is-active {name}", check=False) == "active"
+    choose("web: mainsail\ntouchscreen: klipperscreen\n")
+    pad.until("Mainsail to open", lambda: "<title>mainsail" in page(), 60)
+    pad.until("KlipperScreen to start", lambda: active("KlipperScreen") and not active("helixscreen"), 60)
+    try:
+        pad.until("KlipperScreen to connect", lambda: pad.ssh(
+            "grep -i 'websocket.*open\\|connected' ~/printer_data/logs/KlipperScreen.log"), 180)
+        time.sleep(45)
+        pad.screenshot(pad.folder / "klipperscreen.png")
+    finally:
+        say("KlipperScreen log:\n" + pad.ssh(
+            "journalctl -b -u KlipperScreen --no-pager -o cat | tail -n 40 | cut -c1-200; "
+            "tail -n 40 ~/printer_data/logs/KlipperScreen.log | cut -c1-200; "
+            "grep '(EE)' /var/log/Xorg.0.log", check=False))
+    need(pad.ssh("systemctl show -p NRestarts --value KlipperScreen") == "0", "KlipperScreen stays up")
+    need((pad.folder / "klipperscreen.png").stat().st_size > 8000, "KlipperScreen draws a picture")
+    need("Traceback" not in pad.ssh("cat ~/printer_data/logs/KlipperScreen.log"), "without errors")
+    pad.ssh("DISPLAY=:0 xset dpms force off")
+    need("Monitor is Off" in pad.ssh("DISPLAY=:0 xset -q"), "the screen can go to sleep")
+    say("Memory with KlipperScreen:\n" + pad.ssh("free -m; ps -eo rss,args --sort=-rss | head -n 6 | cut -c1-110"))
+    pad.sudo("systemctl restart sonicpad-choose")
+    need(active("KlipperScreen"), "saving the same choice again changes nothing")
+    choose("web: mainsial\ntouchscreen:\n")
+    pad.until("a typing error to give the normal programs",
+              lambda: "fluidd" in page() and active("helixscreen") and not active("KlipperScreen"), 60)
+    pad.ssh("cp /usr/share/sonicpad/config/sonicpad.conf ~/printer_data/config/")
+    say("ok: Mainsail and KlipperScreen can be chosen, and a typing error does no harm")
+
+    cameras = pad.api("/server/webcams/list")["webcams"]
+    need([c["name"] for c in cameras] == ["Camera"], "the camera is set up")
+    # Settings that are ready but off
+    pad.ssh("cd ~/printer_data && cp config/moonraker.conf /tmp/ && echo '[include homeassistant.conf]' "
+            ">> config/moonraker.conf && printf '[home_assistant]\\ntoken: example\\n' > moonraker.secrets "
+            "&& echo > config/mobileraker.conf")
+    pad.sudo("systemctl restart moonraker; systemctl start mobileraker")
+    info = pad.until("Moonraker with a Home Assistant plug", lambda: pad.api("/server/info"))
+    need("power" in info["components"] and not info["failed_components"], "a Home Assistant plug can be added")
+    pad.until("Mobileraker to connect", lambda: "connected" in pad.ssh(
+        "cat ~/printer_data/logs/mobileraker.log").lower(), 120)
+    need(active("mobileraker"), "Mobileraker runs once it has a settings file")
+    pad.sudo("systemctl stop mobileraker")
+    pad.ssh("cd ~/printer_data && rm moonraker.secrets config/mobileraker.conf && cp /tmp/moonraker.conf config/")
+    pad.sudo("systemctl restart moonraker")
+    pad.until("Moonraker", lambda: pad.api("/server/info"))
 
 
 def test_start(pad):
@@ -397,6 +468,8 @@ def test_start(pad):
                                       "| grep -v 'No draw buffer' | head -n 70 | cut -c1-200"))
     need(pad.ssh("systemctl show -p NRestarts --value helixscreen") == "0", "the touchscreen program stays up")
     need((pad.folder / "touchscreen.png").stat().st_size > 8000, "there is a picture on the screen")
+
+    check_choices(pad)
 
     # Settings that must stay, and changes that must go
     mac, host_key = pad.ssh("cat /etc/wifi/xr_wifi.conf"), pad.ssh("cat /etc/ssh/ssh_host_ed25519_key.pub")

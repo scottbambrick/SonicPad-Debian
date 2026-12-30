@@ -6,8 +6,8 @@
 
 healthy() {
     curl -fsS -m 5 http://127.0.0.1:7125/server/info > /dev/null 2>&1 &&
-    curl -fsS -m 5 http://127.0.0.1/ 2>/dev/null | grep -qi fluidd &&
-    systemctl -q is-active ssh helixscreen klipper &&
+    curl -fsS -m 5 http://127.0.0.1/ 2>/dev/null | grep -qi "$(web_page)" &&
+    systemctl -q is-active ssh klipper "$(touchscreen)" &&
     { [ ! -e "$STATE/trial-needs-network" ] || [ "$(nmcli -g STATE general)" = connected ]; }
 }
 

@@ -21,7 +21,7 @@ The systems are compressed with squashfs, a format that cannot be written to. A 
 1. The boot loader reads its settings and starts the kernel from slot A or B.
 2. [`init`](../image/rootfs/usr/lib/sonicpad/init) runs first. It puts a layer in memory on top of the read-only system, so that programs can write wherever they expect to. It then checks and opens the two storage areas.
 3. [`prepare`](../image/rootfs/usr/lib/sonicpad/prepare) puts your saved settings back and connects `~/printer_data` and the Wi-Fi settings to the storage.
-4. systemd takes over and starts everything else.
+4. systemd takes over and starts everything else. [`choose`](../image/rootfs/usr/lib/sonicpad/choose) starts the web page and touchscreen program from `sonicpad.conf`.
 
 If a storage area cannot be opened, the pad still starts and works from memory. It never formats a damaged files area by itself, except right after a USB flash.
 

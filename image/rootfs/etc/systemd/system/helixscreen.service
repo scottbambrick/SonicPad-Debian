@@ -2,6 +2,7 @@
 Description=HelixScreen touchscreen interface
 Documentation=https://github.com/prestonbrown/helixscreen
 After=systemd-modules-load.service moonraker.service
+# Started by sonicpad-choose, unless sonicpad.conf says klipperscreen
 
 [Service]
 User=sonic

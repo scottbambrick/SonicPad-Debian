@@ -7,6 +7,7 @@ After=network.target
 User=sonic
 SupplementaryGroups=dialout tty
 WorkingDirectory=/home/sonic/klipper
+ExecStartPre=-/usr/lib/sonicpad/plugins klipper
 ExecStart=/home/sonic/klippy-env/bin/python klippy/klippy.py /home/sonic/printer_data/config/printer.cfg -I /home/sonic/printer_data/comms/klippy.serial -l /home/sonic/printer_data/logs/klippy.log -a /home/sonic/printer_data/comms/klippy.sock
 Restart=always
 RestartSec=10

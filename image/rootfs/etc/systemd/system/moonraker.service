@@ -11,6 +11,7 @@ WorkingDirectory=/home/sonic/moonraker
 Environment=PYTHONPATH=/usr/lib/sonicpad/python
 # Uploads are collected on the storage, not in memory.
 Environment=TMPDIR=/data/sonicpad-debian/tmp
+ExecStartPre=-/usr/lib/sonicpad/plugins moonraker
 ExecStart=/home/sonic/moonraker-env/bin/python moonraker/moonraker.py -d /home/sonic/printer_data
 Restart=always
 RestartSec=10

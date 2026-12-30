@@ -58,7 +58,8 @@ bind "$DATA/screen-cache" "/home/$OWNER/.cache/helix" "$OWNER:$OWNER" 755
 chown "$OWNER:$OWNER" "/home/$OWNER/.cache"
 install -d -o "$OWNER" -g "$OWNER" "$DATA/tmp"
 find "$DATA/tmp" -mindepth 1 -delete     # unfinished uploads
-for d in backup certs comms config database gcodes logs systemd timelapse timelapse-frames; do
+for d in backup certs comms config database gcodes logs systemd timelapse timelapse-frames \
+    plugins plugins/klipper plugins/moonraker; do
     [ -d "$PRINTER_DATA/$d" ] || install -d -o "$OWNER" -g "$OWNER" "$PRINTER_DATA/$d"
 done
 

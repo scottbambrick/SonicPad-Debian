@@ -1,0 +1,10 @@
+[Unit]
+Description=Use the web page and touchscreen program chosen in sonicpad.conf
+Before=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sonicpad/choose
+
+[Install]
+WantedBy=multi-user.target

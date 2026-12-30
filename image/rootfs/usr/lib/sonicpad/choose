@@ -1,0 +1,8 @@
+#!/bin/sh
+# Shows the web page and starts the touchscreen program chosen in sonicpad.conf.
+# Runs at every start, and again when that file changes.
+. /usr/lib/sonicpad/common.sh
+mkdir -p /run/sonicpad
+ln -sfn "/usr/share/$(web_page)" /run/sonicpad/web
+# Starting one touchscreen program stops the other
+systemctl --no-block start "$(touchscreen).service"

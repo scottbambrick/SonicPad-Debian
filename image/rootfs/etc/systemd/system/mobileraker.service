@@ -1,0 +1,17 @@
+[Unit]
+Description=Notifications for the Mobileraker phone app
+Documentation=https://github.com/Clon1998/mobileraker_companion
+After=network.target moonraker.service
+# Does nothing until it has a settings file, see docs/configuration.md
+ConditionPathExists=/home/sonic/printer_data/config/mobileraker.conf
+
+[Service]
+User=sonic
+WorkingDirectory=/home/sonic/mobileraker_companion
+Environment=PYTHONPATH=/usr/lib/sonicpad/python
+ExecStart=/home/sonic/mobileraker-env/bin/python mobileraker.py -c /home/sonic/printer_data/config/mobileraker.conf -l /home/sonic/printer_data/logs/mobileraker.log
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

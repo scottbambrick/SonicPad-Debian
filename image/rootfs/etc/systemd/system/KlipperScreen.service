@@ -1,0 +1,21 @@
+[Unit]
+Description=KlipperScreen touchscreen interface
+Documentation=https://klipperscreen.readthedocs.io/
+# Only one program can use the screen
+Conflicts=helixscreen.service
+After=helixscreen.service systemd-modules-load.service moonraker.service
+
+[Service]
+User=sonic
+SupplementaryGroups=video input render tty audio
+WorkingDirectory=/home/sonic/KlipperScreen
+RuntimeDirectory=KlipperScreen
+Environment=XDG_RUNTIME_DIR=/run/KlipperScreen
+ExecStart=/usr/bin/xinit /usr/lib/sonicpad/klipperscreen -- :0 vt7 -nolisten tcp
+# It may have stopped while the screen was asleep
+ExecStopPost=-/usr/bin/brightness -s 1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

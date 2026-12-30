@@ -43,11 +43,14 @@ packages=(
     network-manager wpasupplicant iw iproute2 iputils-ping avahi-daemon   # network
     openssh-server sudo                                           # remote access
     python3 nginx-light ffmpeg curl wget ca-certificates          # printing software
-    usbutils v4l-utils procps less nano rsync                     # finding problems
+    usbutils v4l-utils procps less nano rsync htop tmux           # finding problems
     libsodium23 libopenjp2-7 libjpeg62-turbo libbsd0              # Moonraker, camera
     libevent-2.1-7 libevent-pthreads-2.1-7
     libconfig9 libnice10 libsrtp2-1 libusrsctp2 libjansson4       # Obico video
     libdrm2 libgbm1 libegl1 libgles2 libinput10 libasound2 libusb-1.0-0  # touchscreen
+    xinit xserver-xorg-core xserver-xorg-legacy xserver-xorg-video-fbdev  # KlipperScreen
+    xserver-xorg-input-libinput x11-xserver-utils libgirepository-1.0-1
+    gir1.2-gtk-3.0 gir1.2-nm-1.0 librsvg2-common fonts-dejavu-core libmpv2
 )
 slim=(
     --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright'
@@ -55,6 +58,7 @@ slim=(
     --dpkgopt='path-exclude=/usr/share/locale/*' --dpkgopt='path-exclude=/usr/share/lintian/*'
 )
 tools=(git ca-certificates curl python3-dev python3-venv libffi-dev libsodium-dev
+    libgirepository1.0-dev libcairo2-dev libsystemd-dev
     libjpeg-dev zlib1g-dev libevent-dev libbsd-dev pkg-config
     gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi)
 join() { local IFS=,; echo "$*"; }
@@ -89,6 +93,9 @@ fetch "$USTREAMER_REPO" "$USTREAMER_COMMIT" ustreamer
 fetch "$TIMELAPSE_REPO" "$TIMELAPSE_COMMIT" timelapse
 fetch "$OBICO_REPO" "$OBICO_COMMIT" moonraker-obico
 fetch "$FLUIDD_CONFIG_REPO" "$FLUIDD_CONFIG_COMMIT" fluidd-config
+fetch "$MAINSAIL_CONFIG_REPO" "$MAINSAIL_CONFIG_COMMIT" mainsail-config
+fetch "$KLIPPERSCREEN_REPO" "$KLIPPERSCREEN_COMMIT" KlipperScreen
+fetch "$MOBILERAKER_REPO" "$MOBILERAKER_COMMIT" mobileraker_companion
 archive() { # archive URL SHA256 FOLDER
     curl -fsSL --retry 3 -o "$work/file.zip" "$1"
     echo "$2  $work/file.zip" | sha256sum -c --quiet
@@ -97,6 +104,8 @@ archive() { # archive URL SHA256 FOLDER
 }
 archive "https://github.com/fluidd-core/fluidd/releases/download/$FLUIDD_VERSION/fluidd.zip" \
     "$FLUIDD_SHA256" "$target/usr/share/fluidd"
+archive "https://github.com/mainsail-crew/mainsail/releases/download/$MAINSAIL_VERSION/mainsail.zip" \
+    "$MAINSAIL_SHA256" "$target/usr/share/mainsail"
 archive "https://github.com/prestonbrown/helixscreen/releases/download/$HELIXSCREEN_VERSION/helixscreen-pi.zip" \
     "$HELIXSCREEN_SHA256" "$work/helixscreen"
 
@@ -112,8 +121,12 @@ venv moonraker-env -r "/$H/moonraker/scripts/moonraker-requirements.txt" &
 moonraker=$!
 venv moonraker-obico-env -r "/$H/moonraker-obico/requirements.txt" &
 obico=$!
-wait $klippy; wait $moonraker; wait $obico
-envs=(klippy-env moonraker-env moonraker-obico-env)
+venv KlipperScreen-env -r "/$H/KlipperScreen/scripts/KlipperScreen-requirements.txt" &
+klipperscreen=$!
+venv mobileraker-env -r "/$H/mobileraker_companion/scripts/mobileraker-requirements.txt" &
+mobileraker=$!
+wait $klippy; wait $moonraker; wait $obico; wait $klipperscreen; wait $mobileraker
+envs=(klippy-env moonraker-env moonraker-obico-env KlipperScreen-env mobileraker-env)
 for e in "${envs[@]}"; do
     { echo "# $e"; run "$builder" "/$H/$e/bin/pip" list --format=freeze; echo; } >> "$out/python-packages.txt"
 done
@@ -159,6 +172,12 @@ echo 'sonic:pad' | run "$target" chpasswd
 run "$builder" git -C "/$H/klipper" describe --always --tags --long > "$builder/$H/klipper/klippy/.version"
 grep -q "^$KLIPPER_VERSION-0-g" "$builder/$H/klipper/klippy/.version"
 echo "__version__ = \"$MOONRAKER_VERSION\"" > "$builder/$H/moonraker/moonraker/__version__.py"
+own_version() {     # own_version FILE VERSION: these ask git for it, which the pad does not have
+    sed -i "s/^def get_software_version():/&\n    return \"$2\"/" "$builder/$H/$1"
+    grep -qF "return \"$2\"" "$builder/$H/$1"
+}
+own_version KlipperScreen/ks_includes/functions.py "$KLIPPERSCREEN_VERSION"
+own_version mobileraker_companion/mobileraker/util/functions.py "$MOBILERAKER_VERSION"
 cp "$builder/$H/timelapse/component/timelapse.py" "$builder/$H/moonraker/moonraker/components/"
 # Obico only knows Raspberry Pi and Makerbase boards. The 64-bit Debian 12
 # files for the Pi also work here, so only those are copied.
@@ -168,8 +187,8 @@ rsync -a --include="$janus/rpi.debian.12.64-bit/***" --exclude="$janus/*" --excl
 ln -s rpi.debian.12.64-bit "$target/$H/moonraker-obico$janus/NA.debian.12.64-bit"
 test -x "$target/$H/moonraker-obico$janus/NA.debian.12.64-bit/bin/janus"
 rsync -a --exclude=.git --exclude=/klipper/{src,lib,out,test} \
-    --exclude=/moonraker/{docs,tests} \
-    "$builder/$H"/{klipper,moonraker,crowsnest} "$target/$H/"
+    --exclude=/{moonraker,KlipperScreen,mobileraker_companion}/{docs,tests,assets,.github} \
+    "$builder/$H"/{klipper,moonraker,crowsnest,KlipperScreen,mobileraker_companion} "$target/$H/"
 site='lib/python3*/site-packages'
 for e in "${envs[@]}"; do
     rsync -a --exclude="/$e/$site"/{pip,wheel}{,-*} --exclude=/klippy-env/"$site"/numpy/**/tests \
@@ -185,8 +204,9 @@ chmod 755 "$target/$H/helixscreen/bin"/*
 step "Our own files"
 rsync -a --chown=root:root --chmod=D755,F644 "$here/rootfs/" "$target/"
 cp "$builder/$H/timelapse/klipper_macro/timelapse.cfg" "$builder/$H/fluidd-config/fluidd.cfg" \
+    "$builder/$H/mainsail-config/mainsail.cfg" \
     "$target/usr/share/sonicpad/config/"
-chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb} "$target"/usr/sbin/sonicpad-update
+chmod 755 "$target"/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb,choose,plugins,klipperscreen} "$target"/usr/sbin/sonicpad-update
 rsync -a --chown=root:root "$here/../src/base_rootfs/lib/"{firmware,modules} "$target/usr/lib/"
 run "$target" depmod 4.9.191
 mkdir -p "$target"/{persist,data,rom} "$target/$H"/{printer_data,.cache,.ssh} "$target/etc/wifi" \
@@ -198,17 +218,21 @@ printf '127.0.0.1 localhost\n127.0.1.1 sonicpad\n::1 localhost ip6-localhost ip6
 ln -sf /run/NetworkManager/resolv.conf "$target/etc/resolv.conf"
 ln -sf /usr/share/zoneinfo/Etc/UTC "$target/etc/localtime"
 ln -sf /usr/lib/sonicpad/init "$target/usr/sbin/init"
-ln -sf ../sites-available/fluidd "$target/etc/nginx/sites-enabled/default"
+ln -sf ../sites-available/sonicpad "$target/etc/nginx/sites-enabled/default"
 run "$target" getent shadow sonic | cut -d: -f2 > "$target/usr/share/sonicpad/default-password"
 chmod 600 "$target/usr/share/sonicpad/default-password"
-run "$target" systemctl enable klipper klipper_mcu moonraker crowsnest moonraker-obico helixscreen nginx \
+run "$target" systemctl enable klipper klipper_mcu moonraker crowsnest moonraker-obico mobileraker nginx \
     ssh NetworkManager systemd-timesyncd avahi-daemon \
-    haveged sonicpad-keys sonicpad-hardware sonicpad-save.path sonicpad-confirm
+    haveged sonicpad-keys sonicpad-hardware sonicpad-save.path sonicpad-confirm \
+    sonicpad-choose.service sonicpad-choose.path
 # Nothing to do on a read-only system, or not possible with this kernel
 run "$target" systemctl mask apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer \
     e2scrub_all.timer e2scrub_reap.service systemd-pstore.service \
     NetworkManager-wait-online.service getty@tty1.service fstrim.timer 2>/dev/null
 run "$target" nginx -t
+
+# A C preprocessor of 28 MB that only comes along for a tool nobody uses here
+rm -f "$target"/usr/lib/gcc/aarch64-linux-gnu/*/cc1
 
 step "Checks"
 missing=0
@@ -221,6 +245,13 @@ done < <(find "$target/$H/helixscreen/bin" "$target/usr/bin/ustreamer" "$target/
 run "$target" /$H/klippy-env/bin/python -c 'import greenlet, cffi, jinja2, serial, can, numpy'
 run "$target" /$H/moonraker-env/bin/python -c 'import tornado, PIL, streaming_form_data, libnacl.sign, dbus_fast'
 run "$target" /$H/moonraker-obico-env/bin/python -c 'import flask, sentry_sdk, bson'
+run "$target" /$H/mobileraker-env/bin/python -c 'import coloredlogs, requests, websockets, PIL, dateutil'
+run "$target" /$H/KlipperScreen-env/bin/python -W ignore -c '
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("NM", "1.0")
+from gi.repository import Gtk, GdkPixbuf, Pango, NM
+import cairo, jinja2, mpv, psutil, requests, sdbus_async.networkmanager, websocket'
 
 step "Finishing"
 run "$target" python3 -m compileall -q /usr/lib/python3 /$H || true

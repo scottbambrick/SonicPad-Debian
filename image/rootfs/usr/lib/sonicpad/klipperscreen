@@ -1,0 +1,18 @@
+#!/bin/sh
+# What runs on the X screen: KlipperScreen, and a loop that switches the
+# backlight. X only blanks the picture, it does not know this pad's backlight.
+(
+    before=On
+    while sleep 1; do
+        info=$(xset -q) || exit 0
+        case $info in
+            *"Monitor is Off"*|*"Monitor is in"*) now=Off ;;
+            *) now=On ;;
+        esac
+        [ "$now" = "$before" ] && continue
+        if [ "$now" = On ]; then brightness -s 1; else brightness -s 0; fi > /dev/null
+        before=$now
+    done
+) &
+export GDK_BACKEND=x11 NO_AT_BRIDGE=1
+exec /home/sonic/KlipperScreen-env/bin/python /home/sonic/KlipperScreen/screen.py

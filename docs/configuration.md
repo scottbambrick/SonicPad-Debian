@@ -35,12 +35,30 @@ echo AA:BB:CC:DD:EE:FF | sudo tee /etc/wifi/xr_wifi.conf
 
 The pad can also use a network cable.
 
+## Choose the web page and the touchscreen
+
+| | Standard | Also available |
+|---|---|---|
+| Web page | Fluidd | Mainsail |
+| Touchscreen | HelixScreen | KlipperScreen |
+
+To change them, open the pad's web page, go to the settings files and open `sonicpad.conf`:
+
+```
+web: fluidd
+touchscreen: helixscreen
+```
+
+Use `mainsail` or `klipperscreen` instead, and save the file. It works straight away, and you can do it during a print. If your browser still shows the old page, reload it once or twice. If there is a typing error in the file, the pad uses the standard program.
+
+Both web pages and both touchscreen programs use the same printer settings, files and history. KlipperScreen keeps its own settings in `KlipperScreen.conf`. It is also a good thing to try if HelixScreen does not work well on your pad.
+
 ## Your printer
 
 Open the pad's address in a browser. In Fluidd, go to **Configuration** and open `printer.cfg`. The file only has an example in it.
 
 1. Find a starting point for your printer in [Klipper's examples](https://github.com/Klipper3d/klipper/tree/master/config), or use the `printer.cfg` you saved.
-2. Keep the line `[include fluidd.cfg]` at the top. Fluidd needs it.
+2. Keep the line `[include fluidd.cfg]` at the top. Fluidd and Mainsail both need it. A file that has `[include mainsail.cfg]` works too, but use only one of the two.
 3. Set `serial:` to your printer. To see its name, turn the printer on, connect it and type `ls /dev/serial/by-id/` over SSH.
 
 Settings from Creality's firmware mostly work, but not all. These are the usual differences:
@@ -90,10 +108,7 @@ Measure again after a change that affects how the printer moves, such as a new p
 
 Plug a USB camera into any port and restart the pad. The settings are in `crowsnest.conf`, next to `printer.cfg`. If you see no picture, lower the resolution to `640x480` first.
 
-Add the camera in Fluidd under **Settings > Cameras**, with these addresses:
-
-- stream: `/webcam/?action=stream`
-- snapshot: `/webcam/?action=snapshot`
+The camera then appears in Fluidd, Mainsail, KlipperScreen and Home Assistant. If you do not have one, remove the section `[webcam Camera]` from `moonraker.conf`, and the empty picture goes away.
 
 ## Printing from a USB stick
 
@@ -101,7 +116,7 @@ Add the camera in Fluidd under **Settings > Cameras**, with these addresses:
 2. Plug it into the pad. The touchscreen says that a USB drive is connected.
 3. On the touchscreen, open the list of print files, choose the USB drive and pick a file.
 
-HelixScreen copies the file to the pad and prints the copy, so you can take the stick out once the print has started. The copies stay in the folder `usb_prints`; delete them in Fluidd when you need the space. Fluidd does not show the stick itself.
+KlipperScreen cannot print from a stick. HelixScreen copies the file to the pad and prints the copy, so you can take the stick out once the print has started. The copies stay in the folder `usb_prints`; delete them in Fluidd when you need the space. Fluidd does not show the stick itself.
 
 The pad can read the stick but cannot write to it, so you can pull it out at any time. Over SSH you find the files in `/media`.
 
@@ -114,6 +129,42 @@ Add this line to `printer.cfg`:
 ```
 
 Your slicer must call `TIMELAPSE_TAKE_FRAME` at every layer change. The project's [guide](https://github.com/mainsail-crew/moonraker-timelapse/blob/main/docs/configuration.md) shows how. Videos appear in Fluidd.
+
+## Temperature of the pad
+
+Add this line to `printer.cfg` to see how warm the pad gets:
+
+```
+[include temperatures.cfg]
+```
+
+That file can also show the temperature of the printer's own board. Open it to switch that on.
+
+## Phone notifications with Mobileraker
+
+The [Mobileraker](https://mobileraker.com/) app works without any preparation while your phone is on the same network. To also get notifications, make an empty settings file on the pad and restart it:
+
+```
+touch ~/printer_data/config/mobileraker.conf
+```
+
+Notifications go through the servers of Mobileraker's maker and of Google. They contain things such as the name of the print file and its progress. Delete the file to stop them. The [project's page](https://github.com/Clon1998/mobileraker_companion#companion---config) lists what you can set in it.
+
+## Plugins
+
+Some sensors and probes come with their own plugin for Klipper. Copy it to this folder on the pad and restart Klipper from the web page:
+
+```
+scp my_plugin.py sonic@sonicpad.local:printer_data/plugins/klipper/
+```
+
+- A plugin is one `.py` file, or a folder with a file `__init__.py` in it. Ignore the plugin's own installation script.
+- Plugins for Moonraker go in `printer_data/plugins/moonraker/`.
+- A plugin cannot replace a part that Klipper or Moonraker already has. `journalctl -u klipper | grep plugin` shows which ones are in use.
+- Plugins that need extra Python packages do not work, unless Klipper already uses the same package. `numpy` is there.
+- After an update of the pad, a plugin may not fit the new Klipper. If it stops Klipper altogether, the pad goes back to the old system after ten minutes.
+
+You can only add plugins over SSH, not through the web page. A plugin can do anything on the pad, so only use ones you trust.
 
 ## Obico
 
@@ -136,7 +187,7 @@ sudo systemctl restart moonraker-obico
 
 | Kept after a restart and an update | Gone after a restart |
 |---|---|
-| Everything in `~/printer_data`: settings, print files, history, videos, logs | Programs you install with `apt` |
+| Everything in `~/printer_data`: settings, print files, plugins, history, videos, logs | Programs you install with `apt` |
 | Touchscreen settings | Changes to system files |
 | Wi-Fi networks and Wi-Fi address | Other files in your home folder |
 | Password and SSH keys | The system log |

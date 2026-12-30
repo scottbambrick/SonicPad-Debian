@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb,common.sh} \
+          shellcheck --severity=warning image/*.sh image/rootfs/usr/lib/sonicpad/{init,prepare,save,confirm,keys,usb,choose,plugins,klipperscreen,common.sh} \
             image/rootfs/usr/sbin/sonicpad-update image/rootfs/etc/profile.d/sonicpad.sh tests/*.sh
           python3 -m py_compile image/tools/*.py tests/pad.py image/rootfs/usr/lib/sonicpad/python/*.py
       - id: version
@@ -118,7 +118,7 @@ jobs:
           name: result-${{ matrix.test }}
           path: |
             out/console-*.txt
-            out/touchscreen.png
+            out/*.png
           retention-days: 7
           if-no-files-found: ignore
 

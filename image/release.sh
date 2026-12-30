@@ -33,7 +33,7 @@ value() { sed -n "s/^$1=//p" versions.txt; }
 
 First login: \`sonic\`, password \`pad\`. Change the password straight away.
 
-Contents: Klipper $(value KLIPPER_VERSION), Moonraker $(value MOONRAKER_VERSION), Fluidd $(value FLUIDD_VERSION), HelixScreen $(value HELIXSCREEN_VERSION), Debian 12 with the updates of $(value BUILT).
+Contents: Klipper $(value KLIPPER_VERSION), Moonraker $(value MOONRAKER_VERSION), Fluidd $(value FLUIDD_VERSION), Mainsail $(value MAINSAIL_VERSION), HelixScreen $(value HELIXSCREEN_VERSION), KlipperScreen $(value KLIPPERSCREEN_VERSION), Debian 12 with the updates of $(value BUILT).
 EOF
 } > notes.md
 cat notes.md release/SHA256SUMS; ls -lh release

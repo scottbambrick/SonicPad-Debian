@@ -1,0 +1,26 @@
+#!/bin/sh
+# plugins klipper|moonraker: connects your own plugins from
+# ~/printer_data/plugins to the program, each time it starts. A plugin cannot
+# replace a part that belongs to the program itself.
+. /usr/lib/sonicpad/common.sh
+from=/home/$OWNER/printer_data/plugins/$1
+case $1 in
+    klipper)   to=/home/$OWNER/klipper/klippy/extras ;;
+    moonraker) to=/home/$OWNER/moonraker/moonraker/components ;;
+    *) exit 1 ;;
+esac
+
+for link in "$to"/*; do             # the ones of last time
+    case $(readlink "$link") in "$from"/*) rm -f "$link" ;; esac
+done
+for plugin in "$from"/*; do
+    name=$(basename "$plugin")
+    # A plugin is one .py file, or a folder with an __init__.py
+    case $name in *.py) [ -f "$plugin" ] ;; *) [ -f "$plugin/__init__.py" ] ;; esac || continue
+    if [ -e "$to/$name" ] || [ -e "$to/${name%.py}" ] || [ -e "$to/$name.py" ]; then
+        echo "plugin $name not used: $1 already has a part with that name"
+    else
+        ln -s "$plugin" "$to/$name" && echo "plugin $name connected"
+    fi
+done
+exit 0

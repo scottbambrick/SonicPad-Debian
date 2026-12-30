@@ -46,3 +46,15 @@ set_next_slot() {
 write_atomic() {
     cat > "$1.new" && sync "$1.new" && mv -f "$1.new" "$1" && sync "$(dirname "$1")"
 }
+
+# setting NAME DEFAULT OTHER: the choice made in sonicpad.conf. Anything that is
+# not exactly one of the two gives the default, so a typing error does no harm.
+setting() {
+    choice=$(sed -n "s/^[[:space:]]*$1[[:space:]]*[:=][[:space:]]*\([A-Za-z]*\).*/\1/p" \
+        "$PRINTER_DATA/config/sonicpad.conf" 2>/dev/null | tail -n 1 | tr A-Z a-z)
+    [ "$choice" = "$3" ] || choice=$2
+    echo "$choice"
+}
+web_page() { setting web fluidd mainsail; }
+# The name of the service. KlipperScreen has capitals, as Moonraker expects.
+touchscreen() { setting touchscreen helixscreen klipperscreen | sed 's/klippers/KlipperS/'; }

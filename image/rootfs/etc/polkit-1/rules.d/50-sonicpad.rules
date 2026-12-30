@@ -6,7 +6,8 @@ polkit.addRule(function(action, subject) {
     }
     if (action.id === "org.freedesktop.systemd1.manage-units") {
         var units = ["klipper.service", "klipper_mcu.service", "moonraker.service", "crowsnest.service",
-                     "moonraker-obico.service", "helixscreen.service", "nginx.service"];
+                     "moonraker-obico.service", "mobileraker.service", "helixscreen.service",
+                     "KlipperScreen.service", "nginx.service"];
         // Moonraker asks once without a unit, to see if it may do this at all.
         // A real request always names the unit.
         var unit = action.lookup("unit");

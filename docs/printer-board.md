@@ -11,10 +11,15 @@ Each release has firmware for the boards below, made from exactly the same Klipp
 | File | For |
 |---|---|
 | `creality-ender3-s1-pro-stm32f401-VERSION.bin` | Ender-3 S1 Pro with an **STM32F401** chip |
+| `creality-stm32f401-usart1-VERSION.bin` | Ender-5 S1, Sermoon V1, Ender-3 S1 and S1 Plus, with an **STM32F401** chip |
+| `creality-stm32f103-28k-VERSION.bin` | Printers with an **STM32F103** chip: Ender-3 V2, V2 Neo, Pro (board 4.2.2 or 4.2.7), Max, S1 and S1 Plus, Ender-2 Pro, Ender-5 Pro, Ender-6, CR-6 SE, CR-30, Sermoon D1 |
+| `creality-cr10-smart-pro-stm32f103-VERSION.bin` | CR-10 Smart Pro |
 
-Creality used different chips in the same model. The wrong file will not work, so read the text on the large square chip on the board before you continue. Boards marked `STM32F103` need different firmware.
+**Nobody has tried these files on a printer yet.** The first one uses values from Creality's own firmware. The others use the values in Klipper's example files. If the pad cannot connect to an Ender-3 S1 or S1 Plus with an STM32F401 chip, try the first file: the S1 Pro turned out to use another connection than Klipper's example says.
 
-The settings used are in [`image/printer-firmware`](../image/printer-firmware). For the board above:
+Creality used different chips in the same model. The wrong file will not work, so read the text on the large square chip on the board before you continue. Older printers with an 8-bit chip (`ATMEGA1284P` or `ATMEGA2560`) are not in this list. Their firmware has to be sent from a computer, as Klipper's own guide explains.
+
+The settings used are in [`image/printer-firmware`](../image/printer-firmware). For the Ender-3 S1 Pro:
 
 | Setting | Value |
 |---|---|
