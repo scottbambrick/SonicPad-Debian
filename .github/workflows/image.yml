@@ -137,7 +137,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: image, path: out }
-      - run: image/release.sh "$VERSION" out
+      - run: bash image/release.sh "$VERSION" out
       - run: |
           options=(--title "$VERSION" --notes-file out/notes.md --verify-tag)
           [[ $VERSION != *test* ]] || options+=(--prerelease)
