@@ -15,12 +15,12 @@ The emulated pad starts the way the real one does: the storage is laid out
 from the flashing tables, and the boot loader's settings pick the slot. Not
 covered: the real screen, touch, Wi-Fi, camera and Creality's kernel.
 """
+import base64
 import json
 import os
 import pathlib
 import random
 import shutil
-import socket
 import struct
 import subprocess
 import sys
@@ -136,10 +136,9 @@ class Pad:
         args = ["qemu-system-aarch64", "-M", "virt,gic-version=3", "-cpu", "cortex-a53",
                 "-smp", "4", "-m", "2048", "-kernel", str(self.folder / "kernel"),
                 "-append", "console=ttyAMA0,115200 rootwait init=/sbin/init rdinit=/rdinit "
+                "video=vfb:1024x600M-32@60 vfb.videomemorysize=4915200 "
                 f"loglevel=6 cma=32M gpt=1 systemd.show_status=1 root=/dev/vda{self.parts['rootfs' + root][0]}",
                 "-display", "none", "-serial", f"file:{self.console}", "-no-reboot",
-                "-qmp", f"unix:{self.work}/qmp,server=on,wait=off",
-                "-device", "virtio-gpu-pci,xres=1024,yres=600",
                 "-device", "virtio-tablet-pci",
                 "-netdev", f"user,id=n,hostfwd=tcp:127.0.0.1:{self.ssh_port}-:22,"
                 f"hostfwd=tcp:127.0.0.1:{self.web_port}-:80,"
@@ -212,17 +211,21 @@ class Pad:
         print("\n".join(self.console.read_text(errors="replace").splitlines()[-60:]))
 
     def screenshot(self, target):
-        with socket.socket(socket.AF_UNIX) as s:
-            s.connect(f"{self.work}/qmp")
-            stream = s.makefile("rw")
-            stream.readline()
-            for command in ({"execute": "qmp_capabilities"},
-                            {"execute": "screendump", "arguments": {
-                                "filename": str(target), "format": "png"}}):
-                stream.write(json.dumps(command) + "\n")
-                stream.flush()
-                while "return" not in (answer := json.loads(stream.readline())):
-                    assert "error" not in answer, answer
+        """Save what is in the pad's screen memory, /dev/fb0, as a picture."""
+        width, height = 1024, 600
+        raw = base64.b64decode(self.ssh(f"head -c {width * height * 4} /dev/fb0 | base64 -w0"))
+        rows = bytearray()
+        for y in range(height):
+            line = raw[y * width * 4:(y + 1) * width * 4]
+            rgb = bytearray(width * 3)
+            rgb[0::3], rgb[1::3], rgb[2::3] = line[2::4], line[1::4], line[0::4]
+            rows += b"\0" + rgb
+
+        def chunk(kind, data):
+            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        target.write_bytes(b"\x89PNG\r\n\x1a\n"
+                           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b""))
 
     def partition_file(self, part):
         """A copy of one partition, for checks."""
@@ -292,7 +295,8 @@ def test_start(pad):
         "journalctl -b -u helixscreen --no-pager -q -o cat | tail -n 1"), 120)
     time.sleep(60)
     pad.screenshot(pad.folder / "touchscreen.png")
-    say("Touchscreen log:\n" + pad.ssh("journalctl -b -u helixscreen --no-pager -o cat | tail -n 40 | cut -c1-200"))
+    say("Touchscreen log:\n" + pad.ssh("journalctl -b -u helixscreen --no-pager -o cat "
+                                      "| grep -v 'No draw buffer' | head -n 70 | cut -c1-200"))
     need(pad.ssh("systemctl show -p NRestarts --value helixscreen") == "0", "the touchscreen program stays up")
     need((pad.folder / "touchscreen.png").stat().st_size > 8000, "there is a picture on the screen")
 
@@ -425,7 +429,7 @@ def test_powercut(pad, rounds=14):
     check_services(pad)
     need(whole(pad.ssh("cat ~/printer_data/config/busy.cfg") + "\n"), "the file being replaced is whole")
     need(pad.ssh("findmnt -no FSTYPE /data; findmnt -no FSTYPE /persist").split() == ["ext4", "ext4"], "all storage is in use")
-    say(pad.ssh("journalctl -b -k --no-pager -o cat | grep sonicpad:"))
+    say(pad.ssh("journalctl -b -k --no-pager -o cat | grep sonicpad: || true"))
     pad.sudo("systemctl poweroff", check=False)
     pad.wait_off()
     for part in ("rootfs_data", "UDISK"):
