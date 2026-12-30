@@ -289,7 +289,11 @@ def check_accelerometer(pad):
 
     def klipper(settings):
         pad.ssh(f"printf '%s\\n' '{settings}' > {folder}/printer.cfg")
-        pad.sudo("systemctl restart klipper")
+        # A second helper plays the part of the printer's board. It gets a fresh
+        # start every time, because an earlier error makes it refuse new settings.
+        pad.sudo("systemctl stop klipper; systemctl stop test-printer 2> /dev/null; "
+                 "systemd-run -q --unit=test-printer /usr/bin/klipper_mcu -I /tmp/test_printer; "
+                 "systemctl start klipper")
 
     def state():
         info = pad.api("/printer/info")
@@ -303,8 +307,6 @@ def check_accelerometer(pad):
                                                        "tail -n 40 ~/printer_data/logs/klippy.log"))
             raise
     pad.ssh(f"cp {folder}/printer.cfg /tmp/printer.cfg")
-    # A second helper plays the part of the printer's board.
-    pad.sudo("systemd-run -q --unit=test-printer /usr/bin/klipper_mcu -I /tmp/test_printer")
     printer = ("[include fluidd.cfg]\n[mcu]\nserial: /tmp/test_printer\n"
                "[printer]\nkinematics: none\nmax_velocity: 300\nmax_accel: 1000\n")
     klipper(printer + "[mcu rpi]\nserial: /tmp/klipper_host_mcu")
